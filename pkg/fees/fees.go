@@ -72,6 +72,26 @@ func (txFeeAccumulator *TxFeeInfoAccumulator) Add(txFeeInfo *TxFeeInfo) {
 	}
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: Medium
+//
+// Summary: Calculates transaction fees including base execution fees and priority fees
+//
+// Preconditions:
+// - tx must be valid transaction with proper signature count
+// - instrs must contain all transaction instructions
+// - computeBudgetLimits must have valid compute budget settings
+// - f must contain current feature activation state
+//
+// Postconditions:
+// - Returns complete fee information (execution + priority)
+// - Accounts for precompile signature fees based on feature flags
+// - Uses saturating arithmetic to prevent overflow
+//
+// State Changes:
+// - No state changes (pure calculation)
+// === END ANALYSIS ===
 func CalculateTxFees(tx *solana.Transaction, txMeta *rpc.TransactionMeta, instrs []sealevel.Instruction, computeBudgetLimits *sealevel.ComputeBudgetLimits, f *features.Features) *TxFeeInfo {
 	numSignatures := uint64(tx.Message.Header.NumRequiredSignatures)
 	secp256r1PrecompiledEnabled := f.IsActive(features.EnableSecp256r1Precompile)
@@ -100,6 +120,28 @@ func CalculateTxFees(tx *solana.Transaction, txMeta *rpc.TransactionMeta, instrs
 }
 
 // TODO: implement new fee model
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: High
+//
+// Summary: Calculates transaction fees and deducts them from fee payer account with balance validation
+//
+// Preconditions:
+// - tx must have valid fee payer as first account
+// - transactionAccts must contain accessible fee payer account
+// - Fee payer must have sufficient lamports for total fees
+// - computeBudgetLimits and features must be properly configured
+//
+// Postconditions:
+// - Returns fee info, new balance, and error status
+// - Deducts total fees from fee payer account on success
+// - Returns InsufficientFunds error if balance too low
+// - Marks fee payer account as touched for state tracking
+//
+// State Changes:
+// - Modifies fee payer account lamports (decreases by total fee)
+// - Marks fee payer account as touched in transaction state
+// === END ANALYSIS ===
 func CalculateAndDeductTxFees(tx *solana.Transaction, txMeta *rpc.TransactionMeta, instrs []sealevel.Instruction, transactionAccts *sealevel.TransactionAccounts, computeBudgetLimits *sealevel.ComputeBudgetLimits, f *features.Features) (*TxFeeInfo, uint64, error) {
 	feePayerAcct, err := transactionAccts.GetAccount(feePayerIdx)
 	if err != nil {
@@ -145,6 +187,28 @@ func CalculateAndDeductTxFees(tx *solana.Transaction, txMeta *rpc.TransactionMet
 	return feeInfo, feePayerAcct.Lamports, nil
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 7
+// Risk Level: High
+//
+// Summary: Distributes accumulated transaction fees to slot leader with burn mechanism
+//
+// Preconditions:
+// - acctsDb must be accessible for leader account retrieval
+// - slotCtx must contain valid slot and feature information
+// - leader must be valid public key for current slot leader
+// - txFeeAccumulator must contain accurate fee totals
+//
+// Postconditions:
+// - Distributes fees between leader reward and burn based on feature flags
+// - Updates leader account balance with reward portion
+// - Returns amount of fees burned for deflationary mechanism
+// - Panics on overflow or account access failures
+//
+// State Changes:
+// - Increases leader account lamports by reward amount
+// - May add leader account to slot context if not present
+// === END ANALYSIS ===
 func DistributeTxFeesToSlotLeader(acctsDb *accountsdb.AccountsDb, slotCtx *sealevel.SlotCtx, leader solana.PublicKey, txFeeAccumulator *TxFeeInfoAccumulator) uint64 {
 	var feesToBurn uint64
 	var feesToLeader uint64

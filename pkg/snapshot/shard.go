@@ -34,6 +34,26 @@ type shardedSetter struct {
 }
 
 // NewShardedSetter creates a new shardedSetter with the specified number of shards
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: Low
+//
+// Summary: Creates sharded setter with multiple worker goroutines for concurrent cache updates
+//
+// Preconditions:
+// - cache must be valid fastcache.Cache instance
+// - numShards must be greater than 0
+// - bufsz must be positive buffer size
+//
+// Postconditions:
+// - Returns initialized shardedSetter with worker goroutines running
+// - Each shard has its own channel and worker for concurrent processing
+// - Workers are ready to process account index entry requests
+//
+// State Changes:
+// - Spawns numShards goroutines for concurrent processing
+// - Allocates channels and wait group resources
+// === END ANALYSIS ===
 func NewShardedSetter(cache fastcache.Cache, numShards int, bufsz int) *shardedSetter {
 	s := &shardedSetter{
 		cache:      cache,
@@ -53,6 +73,27 @@ func NewShardedSetter(cache fastcache.Cache, numShards int, bufsz int) *shardedS
 }
 
 // processRequests processes requests from a specific channel
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 7
+// Risk Level: Medium
+//
+// Summary: Processes shard requests by checking slot numbers and updating cache conditionally
+//
+// Preconditions:
+// - s must be valid shardedSetter with initialized cache and channels
+// - chanIndex must be valid index for s.inputChans
+// - Cache must support Get/Set operations
+//
+// Postconditions:
+// - Processes requests until channel is closed
+// - Only updates cache entries if new slot is higher than existing
+// - Collects performance metrics periodically
+//
+// State Changes:
+// - Modifies cache entries based on slot comparisons
+// - Updates performance counters and metrics
+// - Signals wait group when done
+// === END ANALYSIS ===
 func (s *shardedSetter) processRequests(chanIndex int) {
 	defer s.wg.Done()
 
@@ -142,6 +183,27 @@ type shard struct {
 // NewShardLogger creates a new ShardLogger with the specified number of
 // shards for logging entries. Entries are flushed to shardedSetter
 // when log reaches a certain size or on shard closure.
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: Low
+//
+// Summary: Creates shard logger with multiple log shards for concurrent account index logging
+//
+// Preconditions:
+// - numShards must be between 1 and 1000
+// - filePrefix must be valid directory path
+// - ss must be valid shardedSetter instance
+//
+// Postconditions:
+// - Returns initialized ShardLogger with running shard workers
+// - Each shard has its own file and processing goroutine
+// - Uses semaphore to limit concurrent flush operations
+//
+// State Changes:
+// - Creates shard files and directories
+// - Spawns worker goroutines for each shard
+// - Initializes concurrency control primitives
+// === END ANALYSIS ===
 func NewShardLogger(numShards int, filePrefix string, ss *shardedSetter) *ShardLogger {
 	if numShards > 1000 {
 		panic(fmt.Sprintf("numShards=%d > 1000 is too many shards", numShards))

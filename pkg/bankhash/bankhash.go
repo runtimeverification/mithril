@@ -18,6 +18,28 @@ import (
 	"github.com/zeebo/blake3"
 )
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 9
+// Risk Level: High
+//
+// Summary: Calculates critical bank hash for consensus using multiple algorithms based on feature flags
+//
+// Preconditions:
+// - slotCtx must contain valid slot context with feature flags
+// - writableAccts must contain all accounts modified in block
+// - modifiedAccts must be subset of writableAccts
+// - parentBankHash must be valid hash from parent block
+// - blockHash must be valid block hash for current block
+//
+// Postconditions:
+// - Returns bank hash using algorithm determined by feature flags
+// - Integrates accounts delta hash (ADH) or accounts LT hash based on features
+// - Critical for blockchain consensus and state verification
+//
+// State Changes:
+// - May update accounts LT hash in slotCtx if feature enabled
+// - Performs timing measurements for metrics
+// === END ANALYSIS ===
 func CalculateBankHash(slotCtx *sealevel.SlotCtx, writableAccts []*accounts.Account, modifiedAccts []*accounts.Account, parentBankHash [32]byte, numSigs uint64, blockHash [32]byte) []byte {
 	adhEnabled := !slotCtx.Features.IsActive(features.RemoveAccountsDeltaHash)
 	ltHashEnabled := slotCtx.Features.IsActive(features.AccountsLtHash)
@@ -169,6 +191,24 @@ func pubkeyCmp(a solana.PublicKey, b solana.PublicKey) bool {
 	return false
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: High
+//
+// Summary: Calculates accounts delta hash by sorting account hashes and computing Merkle root
+//
+// Preconditions:
+// - accts must contain all modified accounts in block
+// - Accounts must have valid data and keys
+//
+// Postconditions:
+// - Returns Merkle root of sorted account hashes
+// - Deterministic output critical for consensus
+// - Used in legacy bank hash calculation (now obsolete)
+//
+// State Changes:
+// - No state changes (pure computation)
+// === END ANALYSIS ===
 func calculateAcctsDeltaHash(accts []*accounts.Account) []byte {
 	acctHashes := calculateAccountHashes(accts)
 

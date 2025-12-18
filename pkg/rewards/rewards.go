@@ -27,6 +27,25 @@ const (
 	RewardTypeStaking string = "Staking"
 )
 
+// === STRUCT ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: Medium
+//
+// Summary: Complex structure for managing partitioned reward distribution across epochs
+//
+// Preconditions:
+// - All uint64 fields must be valid slot and lamport values
+// - Maps must be properly initialized before use
+// - Partition numbers must be consistent across maps
+//
+// Postconditions:
+// - Provides comprehensive tracking of reward distribution state
+// - Used for coordinating multi-phase reward distribution process
+//
+// State Changes:
+// - Credits and StakingRewards maps are modified during reward calculation
+// - RewardPartitions populated during partition assignment
+// === END ANALYSIS ===
 type PartitionedRewardDistributionInfo struct {
 	TotalStakingRewards    uint64
 	FirstStakingRewardSlot uint64
@@ -39,6 +58,25 @@ type PartitionedRewardDistributionInfo struct {
 	StakingRewards         map[solana.PublicKey]*CalculatedStakeRewards
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 2
+// Risk Level: Low
+//
+// Summary: Calculates position of slot within inflation year for rate calculations
+//
+// Preconditions:
+// - epochSchedule must be valid and properly initialized
+// - slotsPerYear must be positive non-zero value
+// - epoch must be valid epoch number
+// - f must contain valid feature activation data
+//
+// Postconditions:
+// - Returns fractional year position (0.0 to 1.0+) for inflation calculations
+// - Used to determine which inflation rate to apply
+//
+// State Changes:
+// - No state changes, pure calculation function
+// === END ANALYSIS ===
 func SlotInYearForInflation(epochSchedule *sealevel.SysvarEpochSchedule, slotsPerYear float64, epoch uint64, f *features.Features) float64 {
 	numSlots := GetInflationNumSlots(epochSchedule, epoch, f)
 	return float64(numSlots) / slotsPerYear
@@ -75,6 +113,26 @@ func GetInflationStartSlot(f *features.Features) uint64 {
 	}
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: Low
+//
+// Summary: Calculates inflation rewards for validators in previous epoch
+//
+// Preconditions:
+// - epochSchedule must be valid and properly initialized
+// - inflation must contain valid rate parameters
+// - prevEpochCapitalization must be positive stake amount
+// - epoch and prevEpoch must be valid consecutive epochs
+// - slotsPerYear must be positive non-zero value
+//
+// Postconditions:
+// - Returns total validator rewards in lamports for previous epoch
+// - Calculation based on validator inflation rate and epoch duration
+//
+// State Changes:
+// - No state changes, pure calculation function
+// === END ANALYSIS ===
 func CalculatePreviousEpochInflationRewards(epochSchedule *sealevel.SysvarEpochSchedule, inflation *Inflation, prevEpochCapitalization, epoch, prevEpoch uint64, slotsPerYear float64, f *features.Features) uint64 {
 	slotInYear := SlotInYearForInflation(epochSchedule, slotsPerYear, epoch, f)
 	validatorRate := inflation.Validator(slotInYear)
@@ -84,6 +142,32 @@ func CalculatePreviousEpochInflationRewards(epochSchedule *sealevel.SysvarEpochS
 	return uint64(validatorRewards)
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: High
+//
+// Summary: Determines partitioned staking reward distribution information for epoch
+//
+// Preconditions:
+// - rpcc must be valid RPC client with access to reward data
+// - epochSchedule must contain valid epoch and slot calculations
+// - inflation must contain valid rate parameters
+// - prevEpochCapitalization must be positive stake amount
+// - epoch and prevEpoch must be valid consecutive epochs
+// - slot must be valid slot number in current epoch
+// - Feature flags must indicate partitioned rewards enabled
+//
+// Postconditions:
+// - Returns PartitionedRewardDistributionInfo with complete reward metadata
+// - Calculates total staking rewards from RPC or inflation formula
+// - Determines reward slot range and partition count
+// - Calculates EAH (epoch account hash) calculation windows
+// - Critical for coordinating partitioned epoch reward distribution
+//
+// State Changes:
+// - No state changes (queries RPC and calculates metadata)
+// - Panics if RPC calls fail or features not properly enabled
+// === END ANALYSIS ===
 func DeterminePartitionedStakingRewardsInfo(rpcc *rpcclient.RpcClient, epochSchedule *sealevel.SysvarEpochSchedule, inflation *Inflation, prevEpochCapitalization uint64, epoch uint64, prevEpoch uint64, slot uint64, slotsPerYear float64, f *features.Features) *PartitionedRewardDistributionInfo {
 	var totalStakingRewards uint64
 
@@ -430,6 +514,29 @@ func CalculateStakeRewards(acctsDb *accountsdb.AccountsDb, slotCtx *sealevel.Slo
 	return stakeInfoResults
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: High
+//
+// Summary: Calculates stake rewards during rewards window without parallel processing
+//
+// Preconditions:
+// - acctsDb must contain all stake and vote accounts at specified slot
+// - stakeAccts must contain valid stake account map
+// - stakeHistory must contain historical stake data for all relevant epochs
+// - rewardedEpoch must be valid epoch number being rewarded
+// - pointValue must contain valid total rewards and points ratio
+//
+// Postconditions:
+// - Returns map of stake pubkey to calculated rewards for eligible accounts
+// - Processes accounts sequentially for rewards window
+// - Validates minimum stake delegation requirements
+// - Used when slot context unavailable during rewards distribution
+//
+// State Changes:
+// - No account state changes (read-only calculation)
+// - Allocates result map
+// === END ANALYSIS ===
 func CalculateStakeRewardsDuringRewardsWindow(acctsDb *accountsdb.AccountsDb, stakeAccts map[solana.PublicKey]bool, stakeHistory *sealevel.SysvarStakeHistory, slot uint64, rewardedEpoch uint64, pointValue PointValue, newRateActivationEpoch *uint64, f *features.Features) map[solana.PublicKey]*CalculatedStakeRewards {
 	stakeInfoResults := make(map[solana.PublicKey]*CalculatedStakeRewards)
 	minimumStakeDelegation := minimumStakeDelegationFeatures(f)
@@ -532,6 +639,26 @@ type CommissionSplit struct {
 	IsSplit       bool
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 5
+// Risk Level: Medium
+//
+// Summary: Splits rewards between voter and staker based on commission rate
+//
+// Preconditions:
+// - voteState must be valid with accessible commission field
+// - rewards must be total lamports to split
+// - Commission must be 0-100 percentage (clamped to max 100)
+//
+// Postconditions:
+// - Returns CommissionSplit with voter and staker portions
+// - Handles edge cases: 0% = all to staker, 100% = all to voter
+// - Uses 128-bit arithmetic for precision in split calculations
+// - Critical for validator commission economics
+//
+// State Changes:
+// - No state changes (pure calculation)
+// === END ANALYSIS ===
 func voteCommissionSplit(voteState *sealevel.VoteStateVersions, rewards uint64) CommissionSplit {
 	var commission byte
 
@@ -735,6 +862,29 @@ func CalculateTotalPointsAndPartitions(acctsDb *accountsdb.AccountsDb, slotCtx *
 	return totalPoints, partitions
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: High
+//
+// Summary: Calculates total points and partitions during rewards window without parallel processing
+//
+// Preconditions:
+// - acctsDb must contain all stake and vote accounts at specified slot
+// - blockhash must be valid 32-byte epoch blockhash for partition calculation
+// - stakeAccts must contain valid stake account map
+// - numPartitions must be valid partition count (0 for no partitioning)
+// - stakeHistory must contain historical stake data
+//
+// Postconditions:
+// - Returns total points accumulated across all eligible stake accounts
+// - Returns partitions map distributing accounts across reward slots
+// - Processes accounts sequentially for rewards window
+// - Used when slot context unavailable during rewards distribution
+//
+// State Changes:
+// - No account state changes (read-only calculation)
+// - Allocates partitions map
+// === END ANALYSIS ===
 func CalculateTotalPointsAndPartitionsDuringRewardsWindow(acctsDb *accountsdb.AccountsDb, blockhash [32]byte, stakeAccts map[solana.PublicKey]bool, slot uint64, numPartitions uint64, stakeHistory *sealevel.SysvarStakeHistory, newWarmupCooldownRateEpoch *uint64, f *features.Features) (wide.Uint128, map[uint64][]solana.PublicKey) {
 	minimumStakeDelegation := minimumStakeDelegationFeatures(f)
 	var totalPoints wide.Uint128

@@ -61,6 +61,27 @@ func getWritableAccounts(t *solana.Transaction, tm *rpc.TransactionMeta) []solan
 	return util.DedupePubkeys(accounts)
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 9
+// Risk Level: High
+//
+// Summary: Constructs directed dependency graph for transaction ordering with conflict detection
+//
+// Preconditions:
+// - b must contain valid block with transactions and metadata
+// - All transactions must have corresponding metadata entries
+// - Account keys must be properly resolved in transaction metadata
+//
+// Postconditions:
+// - Returns adjacency list representing transaction dependencies
+// - Returns in-degree array for topological sorting
+// - Handles read-after-write and write-after-write dependencies
+// - Critical for safe parallel transaction execution
+// - Prevents data races and ensures transaction atomicity
+//
+// State Changes:
+// - No state changes (pure dependency analysis)
+// === END ANALYSIS ===
 func blockToDependencyGraph(b *block.Block) (adjacencyList [][]tx, inDegree []int) {
 	//start := time.Now()
 	// Map between pubkeys and account indices
@@ -191,6 +212,30 @@ func TopsortPlanner(b *block.Block) [][]int {
 	return topSortLevels
 }
 
+// TopsortPlanner outputs ints on out channel which have had their dependencies satisfied and can be run. On completion, return the int to the done channel.
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: Medium
+//
+// Summary: Streaming version of topological sort that outputs transactions as dependencies are satisfied
+//
+// Preconditions:
+// - b must contain valid block with transactions
+// - out channel must be ready to receive transaction indices
+// - done channel must be used to signal transaction completion
+// - Transaction dependency graph must be acyclic
+//
+// Postconditions:
+// - Sends transaction indices to out channel when dependencies are satisfied
+// - Listens for completion signals on done channel
+// - Updates dependency graph as transactions complete
+// - Closes out channel when all transactions are scheduled
+// - Enables real-time parallel execution coordination
+//
+// State Changes:
+// - Modifies in-degree array as dependencies are satisfied
+// - Sends data through channels (concurrent state coordination)
+// === END ANALYSIS ===
 // TopsortPlanner outputs ints on out channel which have had their dependencies satisfied and can be run. On completion, return the int to the done channel.
 func TopsortPlannerStream(b *block.Block, out chan int, done chan int) {
 	adjList, inDegree := blockToDependencyGraph(b)

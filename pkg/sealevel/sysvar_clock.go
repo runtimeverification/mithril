@@ -96,6 +96,24 @@ func (sc *SysvarClock) MustMarshal() []byte {
 	return data.Bytes()
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: High
+//
+// Summary: Reads and deserializes clock sysvar from execution context with error handling
+//
+// Preconditions:
+// - execCtx must have valid account access
+// - Clock sysvar account must exist and contain valid data
+//
+// Postconditions:
+// - Returns populated SysvarClock structure on success
+// - Returns error if sysvar account missing or malformed
+// - Provides current blockchain timing information
+//
+// State Changes:
+// - No state changes (read-only operation)
+// === END ANALYSIS ===
 func ReadClockSysvar(execCtx *ExecutionCtx) (SysvarClock, error) {
 	if SysvarCache.Clock.Sysvar != nil {
 		return *SysvarCache.Clock.Sysvar, nil
@@ -173,6 +191,25 @@ func WriteClockSysvar(accts *accounts.Accounts, clock SysvarClock) {
 	}
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 5
+// Risk Level: High
+//
+// Summary: Validates that instruction account matches clock sysvar address
+//
+// Preconditions:
+// - txCtx must be valid TransactionCtx with account keys
+// - instrCtx must be valid InstructionCtx
+// - instrAcctIdx must be valid instruction account index
+//
+// Postconditions:
+// - Returns nil if account matches clock sysvar address
+// - Returns error if account index invalid or address mismatch
+// - Critical for sysvar access security validation
+//
+// State Changes:
+// - No state changes (validation only)
+// === END ANALYSIS ===
 func checkAcctForClockSysvar(txCtx *TransactionCtx, instrCtx *InstructionCtx, instrAcctIdx uint64) error {
 	idxInTx, err := instrCtx.IndexOfInstructionAccountInTransaction(instrAcctIdx)
 	if err != nil {

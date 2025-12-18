@@ -32,6 +32,29 @@ var (
 	ErrNoAccount = errors.New("ErrNoAccount")
 )
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: High
+//
+// Summary: Opens existing AccountsDB from disk, initializing indexes and reading metadata files
+//
+// Preconditions:
+// - accountsDbDir must exist and contain valid AccountsDB structure
+// - Required files: accounts/, largest_file_id, bank_hash, mithril_db, bankhash_db
+// - File permissions must allow reading
+// - Sufficient memory for cache allocation
+//
+// Postconditions:
+// - Returns initialized AccountsDb with loaded metadata
+// - Memory-mapped caches are established for fast access
+// - Bank hash integrity is verified and loaded
+// - File ID tracking is established for append operations
+//
+// State Changes:
+// - Opens and memory-maps persistent storage files
+// - Allocates large memory regions for caching (256GB + 128MB)
+// - Loads bank hash and largest file ID into memory
+// === END ANALYSIS ===
 func OpenDb(accountsDbDir string) (*AccountsDb, error) {
 	// check for existence of the 'accounts' directory, which holds the appendvecs
 	appendVecsDir := fmt.Sprintf("%s/accounts", accountsDbDir)
@@ -114,6 +137,26 @@ func (accountsDb *AccountsDb) CloseDb() {
 	accountsDb.Index.Close()
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: Medium
+//
+// Summary: Initializes in-memory caches for vote accounts, programs, and common accounts with optimized sizing
+//
+// Preconditions:
+// - AccountsDb must be allocated and have cache fields available
+// - Otter cache library must be available
+//
+// Postconditions:
+// - VoteAcctCache initialized with 10K capacity for vote account optimization
+// - ProgramCache initialized with 10K capacity for compiled programs
+// - CommonAcctsCache initialized with 100K capacity for frequently accessed accounts
+// - All caches use unit cost function for simple LRU behavior
+//
+// State Changes:
+// - Allocates memory for three separate cache structures
+// - Sets up LRU eviction policies for each cache
+// === END ANALYSIS ===
 func (accountsDb *AccountsDb) InitCaches() {
 	var err error
 	accountsDb.VoteAcctCache, err = otter.MustBuilder[solana.PublicKey, *accounts.Account](10_000).
@@ -162,6 +205,26 @@ func (accountsDb *AccountsDb) RemoveProgramFromCache(pubkey solana.PublicKey) {
 	accountsDb.ProgramCache.Delete(pubkey)
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: High
+//
+// Summary: Retrieves account data with multi-tier caching (vote cache -> common cache -> persistent storage)
+//
+// Preconditions:
+// - AccountsDb must be initialized with caches and index
+// - pubkey must be a valid Solana public key
+// - slot parameter used for historical lookups (future enhancement)
+//
+// Postconditions:
+// - Returns account if found in any storage tier
+// - Returns ErrNoAccount if account doesn't exist
+// - Caches are checked before expensive disk I/O
+//
+// State Changes:
+// - No state modifications, pure read operation
+// - Cache hit ratios affect performance but not correctness
+// === END ANALYSIS ===
 func (accountsDb *AccountsDb) GetAccount(slot uint64, pubkey solana.PublicKey) (*accounts.Account, error) {
 	cachedAcct, hasAcct := accountsDb.VoteAcctCache.Get(pubkey)
 	if hasAcct {
@@ -216,6 +279,30 @@ func (accountsDb *AccountsDb) GetAccount(slot uint64, pubkey solana.PublicKey) (
 
 var voteAcct = solana.MustPublicKeyFromBase58("Vote111111111111111111111111111111111111111")
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 7
+// Risk Level: High
+// Status: Verified
+//
+// Summary: Stores multiple accounts to persistent storage and caches, with special handling for vote accounts
+//
+// Preconditions:
+// - accts slice must contain valid accounts
+// - slot must be valid slot number
+// - AccountsDb must be initialized with caches and storage
+//
+// Postconditions:
+// - All accounts are persisted to disk via background goroutine
+// - Vote accounts are cached in VoteAcctCache
+// - Other accounts are cached in CommonAcctsCache
+// - Accounts have slot field updated
+//
+// State Changes:
+// - Modifies account slot fields
+// - Updates both vote and common account caches
+// - Triggers background persistent storage operation
+// - May create new append vector files on disk
+// === END ANALYSIS ===
 func (accountsDb *AccountsDb) StoreAccounts(accts []*accounts.Account, slot uint64) error {
 	for _, acct := range accts {
 		acct.Slot = slot
@@ -239,6 +326,31 @@ func (accountsDb *AccountsDb) StoreAccounts(accts []*accounts.Account, slot uint
 	return nil
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 9
+// Risk Level: High
+//
+// Summary: Internal goroutine function that handles persistent storage of accounts with in-place updates and new append vector creation
+//
+// Preconditions:
+// - Must be called as goroutine with valid sync.WaitGroup
+// - accts must contain valid account data
+// - AccountsDb storage directories must be writable
+// - Index must be accessible for lookups and updates
+//
+// Postconditions:
+// - All accounts are written to persistent append vector files
+// - Index is updated with new account locations
+// - Existing accounts with same data size are updated in-place
+// - New append vectors created for accounts that don't fit in-place
+// - WaitGroup is signaled when complete
+//
+// State Changes:
+// - Creates new append vector files on disk
+// - Updates existing append vector files for in-place updates
+// - Modifies index entries for all stored accounts
+// - Increments LargestFileId atomically for new files
+// === END ANALYSIS ===
 func (accountsDb *AccountsDb) storeAccountsInternal(accts []*accounts.Account, slot uint64, wg *sync.WaitGroup) {
 	defer wg.Done()
 

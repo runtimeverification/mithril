@@ -13,17 +13,70 @@ const SysvarStakeHistoryAddrStr = "SysvarStakeHistory1111111111111111111111111"
 
 var SysvarStakeHistoryAddr = base58.MustDecodeFromString(SysvarStakeHistoryAddrStr)
 
+// === STRUCT ANALYSIS ===
+// Complexity Score: 3
+// Risk Level: Medium
+//
+// Summary: Represents stake amounts in different states for a specific epoch
+//
+// Preconditions:
+// - All fields must be valid lamport amounts
+// - Values must be consistent with actual network stake state
+//
+// Postconditions:
+// - Provides stake activation/deactivation state tracking
+// - Enables stake delegation timing calculations
+//
+// State Changes:
+// - No state changes (data structure)
+// === END ANALYSIS ===
 type StakeHistoryEntry struct {
 	Effective    uint64
 	Activating   uint64
 	Deactivating uint64
 }
 
+// === STRUCT ANALYSIS ===
+// Complexity Score: 2
+// Risk Level: Low
+//
+// Summary: Associates an epoch number with its corresponding stake history entry
+//
+// Preconditions:
+// - Epoch must be valid blockchain epoch
+// - Entry must contain accurate stake data for that epoch
+//
+// Postconditions:
+// - Provides epoch-specific stake history mapping
+// - Enables chronological stake tracking
+//
+// State Changes:
+// - No state changes (data structure)
+// === END ANALYSIS ===
 type StakeHistoryPair struct {
 	Epoch uint64
 	Entry StakeHistoryEntry
 }
 
+// === STRUCT ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: High
+//
+// Summary: System variable maintaining historical stake activation records across epochs
+//
+// Preconditions:
+// - Must not exceed SysvarStakeHistoryMaxEntries (512) limit
+// - Entries must be ordered chronologically by epoch
+// - Stake amounts must be consistent with network state
+//
+// Postconditions:
+// - Provides historical stake warmup/cooldown calculations
+// - Enables stake delegation timing validation
+// - Critical for proper stake accounting
+//
+// State Changes:
+// - No state changes (data structure definition)
+// === END ANALYSIS ===
 type SysvarStakeHistory []StakeHistoryPair
 
 const SysvarStakeHistoryMaxEntries = 512
@@ -124,6 +177,26 @@ func (sh *SysvarStakeHistory) Get(epoch uint64) *StakeHistoryEntry {
 	return nil
 }
 
+// === METHOD ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: Medium
+//
+// Summary: Updates or inserts stake history entry with FIFO eviction when at capacity
+//
+// Preconditions:
+// - epoch must be valid blockchain epoch number
+// - entry must contain valid stake amounts
+// - History size managed within SysvarStakeHistoryMaxEntries limit
+//
+// Postconditions:
+// - Updates existing entry if epoch found
+// - Prepends new entry if not found, evicting oldest if at capacity
+// - Maintains chronological ordering with newest first
+//
+// State Changes:
+// - Modifies stake history content (update or insert)
+// - May remove oldest entry if at capacity
+// === END ANALYSIS ===
 func (sh *SysvarStakeHistory) Update(epoch uint64, entry StakeHistoryEntry) {
 	var found bool
 

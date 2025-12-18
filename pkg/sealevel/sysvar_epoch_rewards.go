@@ -127,6 +127,25 @@ func (sr *SysvarEpochRewards) MustMarshalWithEncoder(encoder *bin.Encoder) {
 	}
 }
 
+// === METHOD ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: High
+//
+// Summary: Updates distributed rewards amount with overflow protection and validation
+//
+// Preconditions:
+// - amount must be valid lamport amount
+// - DistributedRewards + amount must not exceed TotalRewards
+// - Epoch rewards distribution must be active
+//
+// Postconditions:
+// - Increments DistributedRewards by amount
+// - Panics if would exceed TotalRewards (critical invariant violation)
+// - Maintains accurate rewards distribution tracking
+//
+// State Changes:
+// - Modifies receiver DistributedRewards field
+// === END ANALYSIS ===
 func (sr *SysvarEpochRewards) Distribute(amount uint64) {
 	if safemath.SaturatingAddU64(sr.DistributedRewards, amount) > sr.TotalRewards {
 		panic("should be impossible")

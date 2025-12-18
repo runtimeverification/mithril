@@ -20,6 +20,25 @@ func (fetcher *RpcClient) GetBlock(slot uint64) (*rpc.GetBlockResult, error) {
 	return fetcher.client.GetBlock(context.TODO(), slot)
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: Medium
+//
+// Summary: Fetches confirmed block with retry logic and skipped slot detection
+//
+// Preconditions:
+// - fetcher must be non-nil RpcClient with valid client connection
+// - slot must be valid Solana slot number
+//
+// Postconditions:
+// - Returns confirmed block result with full transaction details and rewards
+// - Returns SlotSkipped error if slot was skipped
+// - Retries up to 10 times on transient failures
+//
+// State Changes:
+// - Makes external RPC calls to Solana node with retries
+// - No local state changes
+// === END ANALYSIS ===
 func (fetcher *RpcClient) GetBlockConfirmed(slot uint64) (*rpc.GetBlockResult, error) {
 	includeRewards := true
 	maxSupportedTxVer := uint64(0)
@@ -55,6 +74,25 @@ func (fetcher *RpcClient) GetBlockConfirmed(slot uint64) (*rpc.GetBlockResult, e
 
 var SlotSkipped = errors.New("slot skipped")
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: Medium
+//
+// Summary: Fetches finalized block with retry logic and skipped slot detection
+//
+// Preconditions:
+// - fetcher must be non-nil RpcClient with valid client connection
+// - slot must be valid Solana slot number
+//
+// Postconditions:
+// - Returns finalized block result with full transaction details and rewards
+// - Returns SlotSkipped error if slot was skipped
+// - Retries up to 10 times on transient failures
+//
+// State Changes:
+// - Makes external RPC calls to Solana node with retries
+// - No local state changes
+// === END ANALYSIS ===
 func (fetcher *RpcClient) GetBlockFinalized(slot uint64) (*rpc.GetBlockResult, error) {
 	includeRewards := true
 	maxSupportedTxVer := uint64(0)
@@ -88,6 +126,24 @@ func (fetcher *RpcClient) GetBlockFinalized(slot uint64) (*rpc.GetBlockResult, e
 	return result, err
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: Medium
+//
+// Summary: Fetches block rewards for specific slot using finalized commitment
+//
+// Preconditions:
+// - fetcher must be non-nil RpcClient with valid client connection
+// - slot must be valid Solana slot number
+//
+// Postconditions:
+// - Returns array of block rewards for the slot
+// - Returns error if RPC call fails or slot invalid
+//
+// State Changes:
+// - Makes external RPC call to Solana node
+// - No local state changes
+// === END ANALYSIS ===
 func (fetcher *RpcClient) GetRewardsForSlot(slot uint64) ([]rpc.BlockReward, error) {
 	includeRewards := true
 	maxSupportedTxVer := uint64(0)
@@ -109,6 +165,25 @@ func (fetcher *RpcClient) GetRewardsForSlot(slot uint64) ([]rpc.BlockReward, err
 	return result.Rewards, err
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 7
+// Risk Level: High
+//
+// Summary: Gets number of reward partitions by searching up to 20 slots forward
+//
+// Preconditions:
+// - fetcher must be non-nil RpcClient with valid client connection
+// - slot must be valid Solana slot number
+//
+// Postconditions:
+// - Returns number of reward partitions from first available block
+// - Panics on non-skipped RPC errors (high risk)
+// - Returns error if no numRewardPartitions field found
+//
+// State Changes:
+// - Makes multiple external RPC calls (up to 20)
+// - May panic on unexpected errors
+// === END ANALYSIS ===
 func (fetcher *RpcClient) GetNumRewardPartitions(slot uint64) (uint64, error) {
 	includeRewards := true
 	maxSupportedTxVer := uint64(0)
@@ -144,6 +219,25 @@ func (fetcher *RpcClient) GetNumRewardPartitions(slot uint64) (uint64, error) {
 	return *result.NumRewardPartitions, nil
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 3
+// Risk Level: Medium
+//
+// Summary: Fetches slots containing staking rewards starting from given slot
+//
+// Preconditions:
+// - fetcher must be non-nil RpcClient with valid client connection
+// - startSlot must be valid Solana slot number
+// - numPartitions must be greater than 0
+//
+// Postconditions:
+// - Returns array of slots with staking rewards
+// - Returns error if RPC call fails
+//
+// State Changes:
+// - Makes external RPC call to Solana node
+// - No local state changes
+// === END ANALYSIS ===
 func (fetcher *RpcClient) GetStakingRewardSlots(startSlot uint64, numPartitions uint64) ([]uint64, error) {
 	result, err := fetcher.client.GetBlocksWithLimit(
 		context.TODO(),
@@ -201,6 +295,24 @@ func (fetcher *RpcClient) GetLatestBlockFinalized() (*rpc.GetBlockResult, error)
 	return fetcher.GetBlockFinalized(slot)
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 2
+// Risk Level: Medium
+//
+// Summary: Gets the leader (validator) responsible for producing a specific slot
+//
+// Preconditions:
+// - fetcher must be non-nil RpcClient with valid client connection
+// - slot must be valid Solana slot number
+//
+// Postconditions:
+// - Returns public key of slot leader
+// - Returns error if RPC call fails or slot invalid
+//
+// State Changes:
+// - Makes external RPC call to Solana node
+// - No local state changes
+// === END ANALYSIS ===
 func (fetcher *RpcClient) GetLeaderForSlot(slot uint64) (solana.PublicKey, error) {
 	leader, err := fetcher.client.GetSlotLeaders(context.TODO(), slot, 1)
 	if err != nil {

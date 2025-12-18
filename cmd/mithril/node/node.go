@@ -29,6 +29,19 @@ import (
 	"k8s.io/klog/v2"
 )
 
+// === GLOBAL VARIABLES ANALYSIS ===
+// Complexity Score: 5
+// Risk Level: Medium
+// Status: Reviewed
+//
+// Summary: Global configuration variables that store command-line flags and runtime parameters for the verifier and catchup modes
+//
+// Security Considerations:
+// - Global state can be modified from multiple goroutines if not properly synchronized
+// - Configuration values directly impact security-critical operations (file paths, network endpoints)
+// - Missing validation on some parameters could lead to runtime failures
+// - RPC endpoints and file paths should be validated to prevent injection attacks
+// === END ANALYSIS ===
 var (
 	Verifier = cobra.Command{
 		Use:   "verifier",
@@ -78,6 +91,27 @@ var (
 	rpcPort int
 )
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: Medium
+// Status: Reviewed
+//
+// Summary: Initializes command-line flags for both verifier and catchup modes, configuring all runtime parameters
+//
+// Preconditions:
+// - Verifier and Catchup cobra commands must be properly initialized
+// - Package-level variables must be available for flag binding
+//
+// Postconditions:
+// - All command-line flags are registered with their respective commands
+// - Default values are set for all configuration parameters
+// - Flag validation rules are established
+//
+// State Changes:
+// - Registers multiple command-line flags with cobra framework
+// - Sets default values for global configuration variables
+// - Configures package-level settings for snapshot and SBPF components
+// === END ANALYSIS ===
 func init() {
 	// flags for verifier mode
 	Verifier.Flags().BoolVarP(&loadFromSnapshot, "snapshot", "s", false, "Load from a full snapshot")
@@ -122,6 +156,36 @@ func init() {
 	Catchup.Flags().IntVar(&rpcPort, "rpc-server-port", 0, "RPC server port. Default off.")
 }
 
+// === FUNCTION ANALYSIS ===
+// Function Type: function
+// Complexity Score: 9
+// Risk Level: High
+// Status: In Progress
+//
+// Summary: Core orchestration function for the Solana verifier node that handles snapshot/AccountsDB loading, configuration validation, and block replay coordination
+//
+// Preconditions:
+// - Cobra command context must be valid with proper flag values
+// - File system must be accessible for reading snapshots/AccountsDB
+// - Network connectivity required if downloading snapshots or using RPC endpoints
+// - Global variables (flags) must be properly initialized
+// - Required directories must exist or be creatable
+//
+// Postconditions:
+// - AccountsDB is properly loaded or created from snapshot
+// - Block replay is executed within specified slot range
+// - All resources (files, network connections, profilers) are properly cleaned up
+// - Application logs comprehensive status information
+// - Process exits gracefully on completion or error
+//
+// State Changes:
+// - Modifies global arena allocators if configured
+// - Creates/modifies AccountsDB files on disk
+// - Starts optional RPC server on specified port
+// - Activates CPU profiling if configured
+// - Downloads snapshots if specified
+// - Initializes account caches in memory
+// === END ANALYSIS ===
 func runVerifier(c *cobra.Command, args []string) {
 	if pprofPort != -1 {
 		startPprofHandlers(int(pprofPort))
@@ -264,6 +328,31 @@ func runVerifier(c *cobra.Command, args []string) {
 	accountsDb.CloseDb()
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: High
+//
+// Summary: Live catchup mode that downloads latest snapshot, builds AccountsDB, and replays blocks continuously from current slot to infinity
+//
+// Preconditions:
+// - Network connectivity to Solana RPC endpoints for snapshot download and block streaming
+// - RPC endpoint file must be provided and accessible
+// - Sufficient disk space for snapshot download and AccountsDB creation
+// - Output directory must be writable
+//
+// Postconditions:
+// - Latest snapshot downloaded and processed into AccountsDB
+// - Continuous block replay from snapshot slot to MaxUint64 (live mode)
+// - RPC server started if configured
+// - All resources properly cleaned up on exit
+//
+// State Changes:
+// - Downloads and extracts snapshot files to scratch directory
+// - Creates new AccountsDB from downloaded snapshot
+// - Initializes memory arenas and caches for live processing
+// - Starts background block streaming and processing
+// - Updates account states continuously as new blocks arrive
+// === END ANALYSIS ===
 func runCatchup(c *cobra.Command, args []string) {
 	logVCSInfo()
 	snapshotDownloadPath := scratchDir
@@ -343,6 +432,25 @@ func runCatchup(c *cobra.Command, args []string) {
 	accountsDb.CloseDb()
 }
 
+// === FUNCTION ANALYSIS ===
+// Function Type: function
+// Complexity Score: 3
+// Risk Level: Low
+//
+// Summary: Logs version control system information from build metadata for debugging and audit purposes
+//
+// Preconditions:
+// - debug.ReadBuildInfo() must be available (Go module build)
+// - mlog.Log must be properly initialized
+//
+// Postconditions:
+// - VCS revision, timestamp, and modification status are logged
+// - Error message logged if build info is unavailable
+//
+// State Changes:
+// - Outputs log entries with VCS information
+// - No persistent state changes
+// === END ANALYSIS ===
 func logVCSInfo() {
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
@@ -366,6 +474,27 @@ func logVCSInfo() {
 	mlog.Log.Infof("VCS info: revision=%s time=%s modified=%s", revision, time, modified)
 }
 
+// === FUNCTION ANALYSIS ===
+// Function Type: function
+// Complexity Score: 4
+// Risk Level: Medium
+//
+// Summary: Creates a buffered writer for output files (metrics, CPU profiling) with proper cleanup handling
+//
+// Preconditions:
+// - If filename is provided, file system must be writable at that path
+// - Directory path must exist or be creatable
+//
+// Postconditions:
+// - Returns a buffered writer for the specified file or nil if no filename
+// - Returns cleanup function that flushes buffer and closes file
+// - File is created and ready for writing
+//
+// State Changes:
+// - Creates new file on filesystem if filename provided
+// - Allocates buffered writer in memory
+// - File handle remains open until cleanup function called
+// === END ANALYSIS ===
 func createBufWriter(filename string) (io.Writer, func(), error) {
 	if filename == "" {
 		return nil, func() {}, nil

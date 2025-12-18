@@ -23,6 +23,31 @@ import (
 	"k8s.io/klog/v2"
 )
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 10
+// Risk Level: High
+//
+// Summary: Complex function that builds AccountsDB from full and incremental snapshots with concurrent processing
+//
+// Preconditions:
+// - fullSnapshotFile must be valid snapshot file path
+// - snapshotDownloadPath must be writable directory
+// - accountsDbDir must be writable directory
+// - RPC endpoints must be accessible
+// - Multiple slot parameters must be valid
+//
+// Postconditions:
+// - Returns fully initialized AccountsDB with index and accounts data
+// - Downloads and processes incremental snapshot
+// - Creates sharded database with concurrent workers
+// - Starts block streaming for real-time updates
+//
+// State Changes:
+// - Creates directories and files in accountsDbDir
+// - Downloads incremental snapshots
+// - Spawns multiple goroutines and worker pools
+// - Modifies filesystem with account data and index files
+// === END ANALYSIS ===
 func BuildAccountsDbWithIncr(
 	fullSnapshotFile string,
 	snapshotDownloadPath string,

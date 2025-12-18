@@ -43,6 +43,24 @@ func (rateGovernor *FeeRateGovernor) UnmarshalWithDecoder(decoder *bin.Decoder) 
 	return err
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: Medium
+//
+// Summary: Creates new fee rate governor with adjusted rates based on current network signature load
+//
+// Preconditions:
+// - baseFeeRateGovernor must be valid initialized governor
+// - latestSignaturesPerSlot should be recent network activity measurement
+//
+// Postconditions:
+// - Returns new governor with dynamically adjusted fee rates
+// - Maintains fee stability through gradual adjustments
+// - Handles edge cases where TargetSignaturesPerSlot is 0
+//
+// State Changes:
+// - Creates new FeeRateGovernor instance with calculated rates
+// === END ANALYSIS ===
 func NewFeeRateGovernorDerived(baseFeeRateGovernor *FeeRateGovernor, latestSignaturesPerSlot uint64) *FeeRateGovernor {
 	me := baseFeeRateGovernor.Clone()
 

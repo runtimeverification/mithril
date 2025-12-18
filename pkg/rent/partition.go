@@ -33,6 +33,24 @@ type RentCollectionCycleParams struct {
 
 // startSlot = parent slot
 // endSlot = current slot
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: Medium
+//
+// Summary: Calculates rent collection partitions for slot range with epoch awareness
+//
+// Preconditions:
+// - Valid start and end slot numbers (endSlot >= startSlot)
+// - Valid epoch schedule configuration
+//
+// Postconditions:
+// - Returns slice of partitions for rent collection
+// - Currently panics on cross-epoch scenarios (TODO implementation)
+//
+// State Changes:
+// - No persistent state changes
+// - May panic on cross-epoch rent collection
+// === END ANALYSIS ===
 func RentCollectionPartitions(startSlot uint64, endSlot uint64, epochSchedule *sealevel.SysvarEpochSchedule) []Partition {
 	startEpoch, startSlotIdx := epochSchedule.GetEpochAndSlotIndex(startSlot)
 	endEpoch, endSlotIdx := epochSchedule.GetEpochAndSlotIndex(endSlot)
@@ -80,6 +98,25 @@ type PubkeyRange struct {
 	EndPrefix   uint64
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: Medium
+//
+// Summary: Converts partition to public key range for account traversal in rent collection
+//
+// Preconditions:
+// - Valid partition with proper indices
+// - Partition count > 0 (TODO: handle edge case)
+//
+// Postconditions:
+// - Returns PubkeyRange covering accounts in the partition
+// - Handles edge cases for boundary partitions
+// - Prints debug information about range
+//
+// State Changes:
+// - Prints debug output to stdout
+// - No persistent state changes
+// === END ANALYSIS ===
 func pubkeyRangeFromPartition(partition Partition) PubkeyRange {
 	startPubkey := slices.Repeat([]byte{0x00}, 32)
 	endPubkey := slices.Repeat([]byte{0xff}, 32)

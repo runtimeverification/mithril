@@ -65,6 +65,24 @@ func (sr *SysvarRent) InitializeDefault() {
 	*sr = NewDefaultRentSysvar()
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 5
+// Risk Level: Medium
+//
+// Summary: Reads rent sysvar from cache or account storage with fallback
+//
+// Preconditions:
+// - Valid execution context
+// - Rent sysvar account exists in storage
+//
+// Postconditions:
+// - Returns SysvarRent data from cache or storage
+// - May return error if account missing or corrupt
+//
+// State Changes:
+// - No persistent state changes
+// - May panic on missing account
+// === END ANALYSIS ===
 func ReadRentSysvar(execCtx *ExecutionCtx) (SysvarRent, error) {
 	if SysvarCache.Rent.Sysvar != nil {
 		return *SysvarCache.Rent.Sysvar, nil
@@ -129,6 +147,22 @@ func NewDefaultRentSysvar() SysvarRent {
 	return rent
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: Medium
+//
+// Summary: Validates that instruction account refers to the rent sysvar account
+//
+// Preconditions:
+// - Valid transaction context and instruction context
+// - Valid instruction account index
+//
+// Postconditions:
+// - Returns nil if account is rent sysvar, error otherwise
+//
+// State Changes:
+// - No state changes - validation function only
+// === END ANALYSIS ===
 func checkAcctForRentSysvar(txCtx *TransactionCtx, instrCtx *InstructionCtx, instrAcctIdx uint64) error {
 	idxInTx, err := instrCtx.IndexOfInstructionAccountInTransaction(instrAcctIdx)
 	if err != nil {

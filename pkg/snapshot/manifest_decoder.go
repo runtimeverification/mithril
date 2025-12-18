@@ -1408,6 +1408,23 @@ func (stakeRewards *SerializableStakeRewards) UnmarshalWithDecoder(decoder *bin.
 	return err
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 3
+// Risk Level: Medium
+//
+// Summary: Deserializes epoch number to epoch stakes mapping from snapshot data
+//
+// Preconditions:
+// - decoder must be valid and positioned at start of EpochStakesPair data
+// - Binary data must contain valid epoch number and epoch stakes
+//
+// Postconditions:
+// - Populates Key field with epoch number
+// - Deserializes Val field with epoch stakes information
+//
+// State Changes:
+// - Modifies Key and Val fields
+// === END ANALYSIS ===
 func (snapshot *SnapshotManifest) UnmarshalWithDecoder(decoder *bin.Decoder) error {
 	var err error
 

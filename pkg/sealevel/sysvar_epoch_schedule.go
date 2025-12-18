@@ -69,11 +69,42 @@ func (sr *SysvarEpochSchedule) MustUnmarshalWithDecoder(decoder *bin.Decoder) {
 	}
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 2
+// Risk Level: Low
+// Status: In Progress
+//
+// Summary: Gets epoch number for given slot using epoch schedule
+//
+// Preconditions:
+// - Valid slot number
+//
+// Postconditions:
+// - Returns epoch number containing the slot
+//
+// State Changes:
+// - No state changes - pure calculation function
+// === END ANALYSIS ===
 func (sr *SysvarEpochSchedule) GetEpoch(slot uint64) uint64 {
 	epoch, _ := sr.GetEpochAndSlotIndex(slot)
 	return epoch
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: Low
+//
+// Summary: Calculates number of slots in a given epoch (warmup vs normal)
+//
+// Preconditions:
+// - Valid epoch number
+//
+// Postconditions:
+// - Returns slot count for the epoch (power of 2 during warmup, fixed afterward)
+//
+// State Changes:
+// - No state changes - pure calculation function
+// === END ANALYSIS ===
 func (sr *SysvarEpochSchedule) SlotsInEpoch(epoch uint64) uint64 {
 	if epoch < sr.FirstNormalEpoch {
 		return safemath.SaturatingPow(2, uint32(epoch)+uint32(bits.TrailingZeros64(MinimumSlotsPerEpoch)))
@@ -100,6 +131,22 @@ func (sr *SysvarEpochSchedule) Slot0(epoch uint64) uint64 {
 
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 7
+// Risk Level: Medium
+//
+// Summary: Gets epoch and slot index within epoch for given slot number
+//
+// Preconditions:
+// - Valid slot number
+//
+// Postconditions:
+// - Returns epoch and slot index within that epoch
+// - Handles complex warmup vs normal epoch logic
+//
+// State Changes:
+// - No state changes - pure calculation function
+// === END ANALYSIS ===
 func (sr *SysvarEpochSchedule) GetEpochAndSlotIndex(slot uint64) (uint64, uint64) {
 	if slot < sr.FirstNormalSlot {
 		nextPowerOfTwo := func(n uint64) uint64 {
@@ -119,6 +166,22 @@ func (sr *SysvarEpochSchedule) GetEpochAndSlotIndex(slot uint64) (uint64, uint64
 	}
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 5
+// Risk Level: Medium
+//
+// Summary: Calculates first slot number in given epoch with overflow protection
+//
+// Preconditions:
+// - Valid epoch number
+//
+// Postconditions:
+// - Returns first slot in epoch using saturating arithmetic
+// - Prevents overflow in slot calculations
+//
+// State Changes:
+// - No state changes - pure calculation function
+// === END ANALYSIS ===
 func (sr *SysvarEpochSchedule) FirstSlotInEpoch(epoch uint64) uint64 {
 	if epoch <= sr.FirstNormalEpoch {
 		return (safemath.SaturatingPow(2, uint32(epoch)) - 1) * MinimumSlotsPerEpoch
@@ -127,6 +190,23 @@ func (sr *SysvarEpochSchedule) FirstSlotInEpoch(epoch uint64) uint64 {
 	}
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: Medium
+//
+// Summary: Determines which epoch leader schedule applies to given slot
+//
+// Preconditions:
+// - Valid slot number
+// - SlotsPerEpoch > 0 for normal epochs
+//
+// Postconditions:
+// - Returns epoch number for leader schedule calculation
+// - Handles warmup and normal epoch transitions
+//
+// State Changes:
+// - No state changes - pure calculation function
+// === END ANALYSIS ===
 func (sr *SysvarEpochSchedule) LeaderScheduleEpoch(slot uint64) uint64 {
 	if slot < sr.FirstNormalSlot {
 		e, _ := sr.GetEpochAndSlotIndex(slot)

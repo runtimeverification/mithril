@@ -381,6 +381,23 @@ func (delegation *Delegation) IsBootstrap() bool {
 	return delegation.ActivationEpoch == math.MaxUint64
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 9
+// Risk Level: High
+//
+// Summary: Calculates effective and activating stake amounts for a delegation at target epoch
+//
+// Preconditions:
+// - targetEpoch must be valid epoch number
+// - stakeHistory must contain valid stake history data
+// - newRateActivationEpoch can be nil or valid epoch pointer
+//
+// Postconditions:
+// - Returns effective stake amount and activating stake amount
+//
+// State Changes:
+// - No state changes (calculation only)
+// === END ANALYSIS ===
 func (delegation *Delegation) StakeAndActivating(targetEpoch uint64, stakeHistory SysvarStakeHistory, newRateActivationEpoch *uint64) (uint64, uint64) {
 	delegatedStake := delegation.StakeLamports
 
@@ -440,6 +457,23 @@ func (delegation *Delegation) StakeAndActivating(targetEpoch uint64, stakeHistor
 	}
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 10
+// Risk Level: High
+//
+// Summary: Comprehensive calculation of stake status including effective, activating, and deactivating amounts
+//
+// Preconditions:
+// - targetEpoch must be valid epoch number
+// - stakeHistory must contain complete and valid stake history
+// - newRateActivationEpoch can be nil or valid epoch pointer
+//
+// Postconditions:
+// - Returns StakeHistoryEntry with effective, activating, and deactivating amounts
+//
+// State Changes:
+// - No state changes (complex calculation only)
+// === END ANALYSIS ===
 func (delegation *Delegation) StakeActivatingAndDeactivating(targetEpoch uint64, stakeHistory SysvarStakeHistory, newRateActivationEpoch *uint64) StakeHistoryEntry {
 	effectiveStake, activatingStake := delegation.StakeAndActivating(targetEpoch, stakeHistory, newRateActivationEpoch)
 

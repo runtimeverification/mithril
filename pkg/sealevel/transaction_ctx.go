@@ -83,6 +83,22 @@ func (txCtx *TransactionCtx) InstructionCtxStackHeight() uint64 {
 	return uint64(len(txCtx.InstructionStack))
 }
 
+// === METHOD ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: Medium
+//
+// Summary: Retrieves currently executing instruction context from stack top
+//
+// Preconditions:
+// - Instruction stack must have at least one entry
+//
+// Postconditions:
+// - Returns pointer to current instruction context
+// - Returns InstrErrCallDepth if stack empty
+//
+// State Changes:
+// - No state changes (read-only access)
+// === END ANALYSIS ===
 func (txCtx *TransactionCtx) CurrentInstructionCtx() (*InstructionCtx, error) {
 	level, err := safemath.CheckedSubU64(txCtx.InstructionCtxStackHeight(), 1)
 	if err != nil {

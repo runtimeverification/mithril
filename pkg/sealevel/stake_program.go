@@ -1212,6 +1212,24 @@ func StakeProgramAuthorizeWithSeed(txCtx *TransactionCtx, instrCtx *InstructionC
 var DefaultWarmupCooldownRate float64 = 0.25
 var NewWarmupCooldownRate float64 = 0.09
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 2
+// Risk Level: Low
+//
+// Summary: Calculates warmup/cooldown rate based on current epoch and activation epoch
+//
+// Preconditions:
+// - currentEpoch should be valid epoch number
+// - newRateActivationEpoch may be nil or pointer to activation epoch
+//
+// Postconditions:
+// - Returns DefaultWarmupCooldownRate (0.25) if before activation epoch
+// - Returns NewWarmupCooldownRate (0.09) if at or after activation epoch
+// - Used for stake activation/deactivation calculations
+//
+// State Changes:
+// - No state changes (pure calculation)
+// === END ANALYSIS ===
 func warmupCooldownRate(currentEpoch uint64, newRateActivationEpoch *uint64) float64 {
 	var n uint64
 	if newRateActivationEpoch == nil {

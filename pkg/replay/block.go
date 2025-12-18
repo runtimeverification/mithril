@@ -37,6 +37,28 @@ import (
 
 var SerializedParameterArena *arena.Arena[byte]
 
+// === FUNCTION ANALYSIS ===
+// Function Type: function
+// Complexity Score: 6
+// Risk Level: Medium
+//
+// Summary: Resolves address table lookups in versioned transactions by fetching lookup table accounts and expanding compressed addresses
+//
+// Preconditions:
+// - AccountsDB must be accessible and contain valid lookup table accounts
+// - Block must contain transactions with valid address table lookups
+// - Lookup table accounts must be properly formatted and accessible
+//
+// Postconditions:
+// - All address table lookups in transactions are resolved to full public keys
+// - Transaction account vectors are expanded with resolved addresses
+// - Lookup table data is cached for efficient reuse within the block
+//
+// State Changes:
+// - Modifies transaction structures by expanding compressed addresses
+// - Caches lookup table data in memory for block processing
+// - No persistent state changes to AccountsDB
+// === END ANALYSIS ===
 func resolveAddrTableLookups(accountsDb *accountsdb.AccountsDb, block *b.Block) error {
 	tables := make(map[solana.PublicKey]solana.PublicKeySlice)
 
@@ -86,6 +108,27 @@ func resolveAddrTableLookups(accountsDb *accountsdb.AccountsDb, block *b.Block) 
 	return nil
 }
 
+// === FUNCTION ANALYSIS ===
+// Function Type: function
+// Complexity Score: 4
+// Risk Level: Low
+//
+// Summary: Extracts and deduplicates all account public keys referenced in a block's transactions and updates
+//
+// Preconditions:
+// - Block must contain valid transactions with account key lists
+// - Block.UpdatedAccts must be properly initialized
+// - Public key structures must be valid
+//
+// Postconditions:
+// - Returns deduplicated slice of all unique public keys in the block
+// - Memory allocation is optimized based on estimated key count
+// - No duplicate keys are included in the result
+//
+// State Changes:
+// - Allocates memory for deduplication map and result slice
+// - No modifications to input block or persistent state
+// === END ANALYSIS ===
 func extractAndDedupeBlockAccts(block *b.Block) []solana.PublicKey {
 	var numPubkeys int
 	for _, tx := range block.Transactions {
@@ -140,6 +183,24 @@ func isSysvar(pubkey solana.PublicKey) bool {
 	}
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 5
+// Risk Level: Medium
+// Status: Reviewed
+//
+// Summary: Caches constant system variable accounts in AccountsDB for efficient access
+//
+// Preconditions:
+// - acctsDb must be properly initialized AccountsDB instance
+// - System must have access to create constant sysvar accounts
+//
+// Postconditions:
+// - Stores constant sysvar accounts (rent, epoch schedule) in AccountsDB cache
+// - Enables efficient repeated access to system variables during block processing
+// - Critical for performance optimization of sysvar account retrieval
+//
+// State Changes:
+// - Modifies AccountsDB cache with constant sysvar account data
 func cacheConstantSysvars(acctsDb *accountsdb.AccountsDb) {
 	{
 		acct, err := acctsDb.GetAccount(0, sealevel.SysvarEpochScheduleAddr)
@@ -178,6 +239,31 @@ func cacheConstantSysvars(acctsDb *accountsdb.AccountsDb) {
 	}
 }
 
+// === FUNCTION ANALYSIS ===
+// Function Type: function
+// Complexity Score: 8
+// Risk Level: High
+//
+// Summary: Loads all accounts referenced in a block and updates critical system variables (sysvars) for execution context
+//
+// Preconditions:
+// - AccountsDB must be accessible and contain required accounts
+// - Block must have resolved address table lookups
+// - System variable accounts must exist and be properly formatted
+// - Block slot and timing information must be valid
+//
+// Postconditions:
+// - Returns current and parent account states for all block accounts
+// - System variables are updated with current block context (clock, slot hashes, etc.)
+// - Fee rate governor is properly configured for the block
+// - Account caches are populated for efficient transaction execution
+//
+// State Changes:
+// - Updates global sysvar cache with current block context
+// - Modifies system variable accounts (Clock, SlotHashes, RecentBlockhashes, etc.)
+// - Allocates memory for account storage and caching
+// - Updates fee calculation parameters based on previous block state
+// === END ANALYSIS ===
 func loadBlockAccountsAndUpdateSysvars(accountsDb *accountsdb.AccountsDb, block *b.Block) (accounts.Accounts, accounts.Accounts, error) {
 	err := resolveAddrTableLookups(accountsDb, block)
 	if err != nil {
@@ -386,6 +472,32 @@ func loadBlockAccountsAndUpdateSysvars(accountsDb *accountsdb.AccountsDb, block 
 	return accts, parentAccts, nil
 }
 
+// === FUNCTION ANALYSIS ===
+// Function Type: function
+// Complexity Score: 7
+// Risk Level: Medium
+// Status: Verified
+//
+// Summary: Scans and activates feature gates by checking feature account states and enabling newly activated features
+//
+// Preconditions:
+// - AccountsDB must be accessible and contain feature gate accounts
+// - Slot must be valid for feature activation timing
+// - Feature gate accounts must follow proper activation protocol
+// - startOfEpoch flag must accurately reflect epoch boundary status
+//
+// Postconditions:
+// - Returns updated Features struct with newly activated features
+// - Returns list of newly activated feature public keys
+// - Feature account states are updated if activation occurs
+// - Feature activation is properly logged and tracked
+//
+// State Changes:
+// - Updates feature gate accounts with activation timestamps
+// - Stores modified feature accounts to AccountsDB
+// - Updates global feature activation state
+// - Logs feature activation events for audit trail
+// === END ANALYSIS ===
 func scanAndEnableFeatures(acctsDb *accountsdb.AccountsDb, slot uint64, startOfEpoch bool) (*features.Features, []solana.PublicKey) {
 	newlyActivatedFeatures := make([]solana.PublicKey, 0)
 	acctsToStore := make([]*accounts.Account, 0)
@@ -395,8 +507,9 @@ func scanAndEnableFeatures(acctsDb *accountsdb.AccountsDb, slot uint64, startOfE
 	for _, featureGate := range features.AllFeatureGates {
 		acct, err := acctsDb.GetAccount(slot, featureGate.Address)
 		if err == nil {
+			// Process the valid feature gate account
 			if acct.Owner != a.FeatureAddr {
-				continue
+				continue // Skip this account - it's not a real feature gate
 			}
 
 			featureAcct := features.UnmarshalFeatureAcct(acct.Data)
@@ -439,6 +552,26 @@ func scanAndEnableFeatures(acctsDb *accountsdb.AccountsDb, slot uint64, startOfE
 	return f, newlyActivatedFeatures
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: Medium
+// Status: Verified
+//
+// Summary: Initializes vote and stake account mappings for initial block from snapshot data
+//
+// Preconditions:
+// - block must be valid Block pointer
+// - snapshotManifest must contain valid stakes data with vote accounts and delegations
+//
+// Postconditions:
+// - Initializes block vote timestamps, stake accounts, and vote accounts mappings
+// - Sets up total epoch stake from snapshot vote accounts
+// - Prepares block for accurate stake tracking and rewards distribution
+//
+// State Changes:
+// - Modifies block.VoteTimestamps, block.StakeAccts, block.VoteAccts
+// - Updates block.TotalEpochStake with accumulated stake
+// === END ANALYSIS ===
 func setupInitialVoteAcctsAndStakeAccts(block *b.Block, snapshotManifest *snapshot.SnapshotManifest) {
 	block.VoteTimestamps = make(map[solana.PublicKey]sealevel.BlockTimestamp)
 	block.StakeAccts = make(map[solana.PublicKey]bool)
@@ -456,6 +589,27 @@ func setupInitialVoteAcctsAndStakeAccts(block *b.Block, snapshotManifest *snapsh
 	}
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 3
+// Risk Level: Low
+// Status: Verified
+//
+// Summary: Configures initial block state from snapshot data for replay context initialization
+//
+// Preconditions:
+// - block must be valid Block pointer
+// - snapshotManifest must contain valid bank state and lamports per signature
+// - epochCtx must have valid epoch accounts hash
+//
+// Postconditions:
+// - Sets up initial block state with parent hash, slot, and financial parameters
+// - Configures fee rate governor and signature count from snapshot
+// - Initializes vote and stake account tracking for the block
+//
+// State Changes:
+// - Modifies multiple block fields (ParentBankhash, ParentSlot, etc.)
+// - Calls setupInitialVoteAcctsAndStakeAccts to initialize account mappings
+// === END ANALYSIS ===
 func configureInitialBlock(block *b.Block, snapshotManifest *snapshot.SnapshotManifest, epochCtx *ReplayCtx) {
 	block.ParentBankhash = snapshotManifest.Bank.Hash
 	block.ParentSlot = snapshotManifest.Bank.Slot
@@ -468,6 +622,27 @@ func configureInitialBlock(block *b.Block, snapshotManifest *snapshot.SnapshotMa
 	snapshotManifest = nil
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: Medium
+// Status: Verified
+//
+// Summary: Configures block state from previous slot context for sequential block processing
+//
+// Preconditions:
+// - block must be valid Block pointer
+// - epochCtx must contain valid epoch context data
+// - lastSlotCtx must contain valid final state from previous slot
+//
+// Postconditions:
+// - Updates block with parent bank hash and accounts hash from previous slot
+// - Inherits stake and vote account mappings for continuity
+// - Sets up fee rate governor and total epoch stake for current block
+//
+// State Changes:
+// - Modifies block state fields (ParentBankhash, AcctsLtHash, stake mappings)
+// - Ensures block continuity with previous slot state
+// === END ANALYSIS ===
 func configureBlock(block *b.Block, epochCtx *ReplayCtx, lastSlotCtx *sealevel.SlotCtx) {
 	copy(block.ParentBankhash[:], lastSlotCtx.FinalBankhash)
 	block.AcctsLtHash = lastSlotCtx.AcctsLtHash
@@ -481,6 +656,25 @@ func configureBlock(block *b.Block, epochCtx *ReplayCtx, lastSlotCtx *sealevel.S
 	block.PrevNumSignatures = lastSlotCtx.NumSignatures
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 2
+// Risk Level: Low
+// Status: Verified
+//
+// Summary: Sets global context state from block data for runtime visibility
+//
+// Preconditions:
+// - block must contain valid slot, epoch, block hash, and height data
+// - global context must be properly initialized
+//
+// Postconditions:
+// - Updates global state with current block slot, epoch, latest block hash, and height
+// - Provides runtime access to current blockchain state for other components
+// - Critical for maintaining global blockchain state visibility
+//
+// State Changes:
+// - Modifies global context state (slot, epoch, block hash, height)
+// === END ANALYSIS ===
 func configureGlobalCtx(block *b.Block) {
 	global.SetSlot(block.Slot)
 	global.SetEpoch(block.Epoch)
@@ -488,6 +682,39 @@ func configureGlobalCtx(block *b.Block) {
 	global.SetBlockHeight(block.BlockHeight)
 }
 
+// === FUNCTION ANALYSIS ===
+// Function Type: function
+// Complexity Score: 10
+// Risk Level: High
+// Status: In Progress
+//
+// Summary: Core blockchain replay engine that processes Solana blocks sequentially, handling epoch transitions, feature activation, reward distribution, and maintaining consensus state
+//
+// Preconditions:
+// - AccountsDB must be properly initialized and accessible
+// - Valid snapshot manifest with correct bank state
+// - RPC endpoint must be accessible for block streaming
+// - startSlot must be valid and <= endSlot
+// - Context must be valid for cancellation handling
+// - Memory arenas and caches must be initialized
+//
+// Postconditions:
+// - All blocks in range [startSlot, endSlot] are processed and verified
+// - Account states are updated and persisted to AccountsDB
+// - Epoch transitions are handled with proper reward distribution
+// - Feature gates are activated at appropriate slots
+// - Consensus state (bankhashes, vote accounts) is maintained
+// - Comprehensive metrics and logging are generated
+//
+// State Changes:
+// - Modifies AccountsDB with updated account states after each block
+// - Updates global transaction counters and slot contexts
+// - Activates/deactivates feature gates based on on-chain governance
+// - Distributes epoch rewards and updates stake/vote account mappings
+// - Maintains slot context history for parent-child relationships
+// - Updates system variables (clock, slot hashes, block hashes)
+// - Burns lamports through incinerator account processing
+// === END ANALYSIS ===
 func ReplayBlocks(
 	ctx context.Context,
 	acctsDb *accountsdb.AccountsDb,
@@ -659,6 +886,25 @@ func ReplayBlocks(
 	return nil
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: High
+//
+// Summary: Processes incinerator account to burn lamports and reset account state
+//
+// Preconditions:
+// - slotCtx must provide access to incinerator account
+// - Incinerator account must exist and contain lamports to burn
+//
+// Postconditions:
+// - Burns all lamports from incinerator account by adding to LamportsBurnt
+// - Resets incinerator account to empty state with max rent epoch
+// - Critical for network deflationary mechanism and economic security
+//
+// State Changes:
+// - Increases slotCtx.LamportsBurnt by incinerator account balance
+// - Resets incinerator account to empty state
+// === END ANALYSIS ===
 func runIncinerator(slotCtx *sealevel.SlotCtx) {
 	incineratorAcct, err := slotCtx.GetAccount(a.IncineratorAddr)
 	if err != nil {
@@ -677,6 +923,25 @@ func acctsEqual(a *accounts.Account, b *accounts.Account) bool {
 		bytes.Equal(a.Data, b.Data)
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 5
+// Risk Level: Medium
+//
+// Summary: Compiles lists of writable and modified accounts from slot context and block data
+//
+// Preconditions:
+// - slotCtx must contain valid account tracking data
+// - block must contain updated account information
+// - rentAccts must contain accounts affected by rent collection
+//
+// Postconditions:
+// - Returns comprehensive lists of writable and modified accounts
+// - Enables efficient account state tracking and database updates
+// - Critical for maintaining accurate account modification records
+//
+// State Changes:
+// - No state changes (pure compilation and aggregation)
+// === END ANALYSIS ===
 func compileWritableAndModifiedAccts(slotCtx *sealevel.SlotCtx, block *b.Block, rentAccts []*accounts.Account) ([]*accounts.Account, []*accounts.Account) {
 	writableAccts := make([]*accounts.Account, 0, len(slotCtx.WritableAccts)+len(block.UpdatedAccts)+len(rentAccts)+4)
 	modifiedAccts := make([]*accounts.Account, 0, len(slotCtx.ModifiedAccts)+len(block.UpdatedAccts)+len(rentAccts)+4)
@@ -717,6 +982,27 @@ func compileWritableAndModifiedAccts(slotCtx *sealevel.SlotCtx, block *b.Block, 
 	return writableAccts, modifiedAccts
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: Medium
+//
+// Summary: Creates and initializes a new slot execution context from block data and account state
+//
+// Preconditions:
+// - block must contain valid block data (slot, epoch, hashes, etc.)
+// - accts must be properly initialized Accounts mapping for current slot
+// - parentAccts must contain parent slot account state
+// - acctsDb must be valid AccountsDB instance
+//
+// Postconditions:
+// - Returns fully configured SlotCtx for block execution
+// - Initializes account tracking, vote state, and synchronization primitives
+// - Sets up execution environment with proper feature flags and parameters
+//
+// State Changes:
+// - Creates new SlotCtx instance with initialized internal state
+// - Does not modify input parameters, only creates new execution context
+// === END ANALYSIS ===
 func newSlotCtx(block *b.Block, accts accounts.Accounts, parentAccts accounts.Accounts, acctsDb *accountsdb.AccountsDb) *sealevel.SlotCtx {
 	slotCtx := &sealevel.SlotCtx{
 		Accounts:        accts,
@@ -756,6 +1042,28 @@ func newSlotCtx(block *b.Block, accts accounts.Accounts, parentAccts accounts.Ac
 	return slotCtx
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 7
+// Risk Level: Medium
+//
+// Summary: Processes transactions sequentially in block order with signature verification synchronization
+//
+// Preconditions:
+// - slotCtx must be properly initialized with account state and execution parameters
+// - sigverifyWg must be valid WaitGroup for signature verification synchronization
+// - block must contain valid transaction list and execution parameters
+// - dbgOpts must contain valid debugging configuration
+//
+// Postconditions:
+// - All transactions in block are processed in order with proper fee calculation
+// - Account states are updated after each transaction execution
+// - Transaction fees are accumulated and returned for block finalization
+// - Signature verification is synchronized across transactions
+//
+// State Changes:
+// - Modifies account states through transaction execution
+// - Updates transaction fee accumulator with per-transaction fees
+// === END ANALYSIS ===
 func sequentialTxLoop(slotCtx *sealevel.SlotCtx, sigverifyWg *sync.WaitGroup, block *b.Block, dbgOpts *DebugOptions) fees.TxFeeInfoAccumulator {
 	var txFeeAccumulator fees.TxFeeInfoAccumulator
 	// process & execute each transaction in turn
@@ -782,6 +1090,30 @@ func sequentialTxLoop(slotCtx *sealevel.SlotCtx, sigverifyWg *sync.WaitGroup, bl
 	return txFeeAccumulator
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 9
+// Risk Level: High
+//
+// Summary: Processes transactions in parallel using topological sorting for dependency management
+//
+// Preconditions:
+// - slotCtx must be thread-safe and properly initialized for concurrent access
+// - sigverifyWg must handle signature verification coordination across workers
+// - block and rblock must contain valid transaction data and dependency information
+// - txParallelism must be positive integer for worker count
+// - dbgOpts must contain thread-safe debugging configuration
+//
+// Postconditions:
+// - All transactions processed according to dependency order with parallelism
+// - Account state consistency maintained despite concurrent execution
+// - Transaction fees accumulated correctly across parallel workers
+// - Proper error handling for transaction conflicts and failures
+//
+// State Changes:
+// - Modifies account states concurrently through parallel transaction execution
+// - Updates shared fee accumulator with thread-safe aggregation
+// - Manages worker synchronization and dependency resolution
+// === END ANALYSIS ===
 func parallelTxLoop(slotCtx *sealevel.SlotCtx, sigverifyWg *sync.WaitGroup, block *b.Block, rblock *b.Block, txParallelism int, dbgOpts *DebugOptions) fees.TxFeeInfoAccumulator {
 	do := make(chan int, len(block.Transactions))
 	done := make(chan int, len(block.Transactions))
@@ -832,6 +1164,30 @@ func parallelTxLoop(slotCtx *sealevel.SlotCtx, sigverifyWg *sync.WaitGroup, bloc
 	return txFeeAccumulator
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: High
+//
+// Summary: Main block processing function that orchestrates transaction execution, fee calculation, and state finalization
+//
+// Preconditions:
+// - acctsDb must be properly initialized AccountsDB with required account data
+// - block must contain valid transaction list, metadata, and block parameters
+// - txParallelism must be valid (0 for sequential, >0 for parallel execution)
+// - dbgOpts must contain valid debugging options
+//
+// Postconditions:
+// - All transactions in block are executed with proper fee calculation
+// - Account states are updated and rent collection is processed
+// - Final slot context is returned with updated state and hashes
+// - Block execution metrics are recorded for performance monitoring
+//
+// State Changes:
+// - Creates and initializes new slot execution context
+// - Executes all transactions (sequential or parallel based on txParallelism)
+// - Processes rent collection and account cleanup
+// - Updates final bank hash and accounts hash for consensus
+// === END ANALYSIS ===
 func ProcessBlock(acctsDb *accountsdb.AccountsDb, block *b.Block, txParallelism int, dbgOpts *DebugOptions) (*sealevel.SlotCtx, error) {
 	if SerializedParameterArena != nil {
 		SerializedParameterArena.Reset()

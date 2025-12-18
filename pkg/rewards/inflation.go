@@ -64,6 +64,23 @@ func (inflation *Inflation) Foundation(year float64) float64 {
 	}
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 1
+// Risk Level: Low
+//
+// Summary: Calculates validator inflation rewards as remainder after foundation allocation
+//
+// Preconditions:
+// - year must be non-negative floating point value
+// - Total and Foundation functions must return valid rates
+//
+// Postconditions:
+// - Returns validator reward rate (total minus foundation)
+// - Result is always non-negative due to foundation being subset of total
+//
+// State Changes:
+// - No state changes, pure calculation function
+// === END ANALYSIS ===
 func (inflation *Inflation) Validator(year float64) float64 {
 	return inflation.Total(year) - inflation.Foundation(year)
 }

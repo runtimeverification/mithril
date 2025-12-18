@@ -269,6 +269,25 @@ func calculateBankHash(slotCtx *sealevel.SlotCtx, acctsDeltaHash []byte, parentB
 
 var maxBlockfetchAttempts = 10
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: Medium
+//
+// Summary: Fetches bank hash from RPC for specified slot with retry logic and error handling
+//
+// Preconditions:
+// - rpcc must be connected and authenticated RPC client
+// - slot must be valid and exist on the network
+// - Network must be accessible for RPC calls
+//
+// Postconditions:
+// - Returns bank hash bytes for requested slot
+// - Implements retry logic for network resilience
+// - Returns error if slot cannot be fetched after max attempts
+//
+// State Changes:
+// - No state changes (read-only RPC operation)
+// === END ANALYSIS ===
 func fetchBankhashForSlot(rpcc *rpcclient.RpcClient, slot uint64) ([]byte, error) {
 	var blockResult *rpc.GetBlockResult
 	var err error

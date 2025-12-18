@@ -1473,6 +1473,27 @@ func SystemProgramWithdrawNonceAccount(execCtx *ExecutionCtx, instrCtx *Instruct
 	return nil
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 9
+// Risk Level: High
+//
+// Summary: Conditionally advances nonce account for failed transactions to prevent replay attacks
+//
+// Preconditions:
+// - tx must be failed transaction with advance nonce instruction
+// - Nonce account must be initialized and properly signed
+// - Transaction blockhash must be expired (not in recent blockhashes)
+//
+// Postconditions:
+// - Advances nonce if conditions met to prevent transaction replay
+// - Returns nonce public key and true if advanced, false otherwise
+// - Critical for maintaining nonce-based replay protection
+//
+// State Changes:
+// - Updates nonce account durable nonce and fee calculator
+// - Upgrades nonce version if necessary
+// - Modifies account state in slot context
+// === END ANALYSIS ===
 func MaybeAdvanceNonceAccountForFailedTx(slotCtx *SlotCtx, tx *solana.Transaction, instr Instruction) (solana.PublicKey, bool) {
 	if instr.ProgramId != a.SystemProgramAddr {
 		return solana.PublicKey{}, false

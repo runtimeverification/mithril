@@ -15,6 +15,27 @@ import (
 	"github.com/panjf2000/ants/v2"
 )
 
+// === STRUCT ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: Medium
+//
+// Summary: Consumer for fetching blocks from Solana blockchain via RPC or file system
+//
+// Preconditions:
+// - rpcClient must be valid and connected
+// - startSlot should be <= endSlot
+// - streamChan should be unbuffered or have appropriate capacity
+// - blockDir should exist if specified
+//
+// Postconditions:
+// - Provides sequential block consumption from startSlot to endSlot
+// - Supports both RPC and file-based block sources
+// - Handles skipped slots gracefully
+//
+// State Changes:
+// - currentSlot advances as blocks are consumed
+// - streamChan receives parsed blocks
+// === END ANALYSIS ===
 type BlockConsumer struct {
 	rpcClient         *rpcclient.RpcClient
 	streamChan        chan *b.Block
@@ -35,6 +56,26 @@ type blockConsumerTaskInfo struct {
 	idx  uint64
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 3
+// Risk Level: Low
+//
+// Summary: Constructor for BlockConsumer with configuration validation and setup
+//
+// Preconditions:
+// - rpcClient must be valid and connected
+// - startSlot should be <= endSlot
+// - streamChan should have appropriate capacity
+// - blockDir should be empty string or valid directory path
+//
+// Postconditions:
+// - Returns configured BlockConsumer ready for block streaming
+// - Calculates initial slots as minimum of requested and available range
+// - Sets useRpc flag based on blockDir availability
+//
+// State Changes:
+// - No state changes (constructor)
+// === END ANALYSIS ===
 func NewBlockConsumer(rpcClient *rpcclient.RpcClient, streamChan chan *b.Block, startSlot, endSlot uint64, numInitialSlots uint64, blockDir string) *BlockConsumer {
 	return &BlockConsumer{
 		rpcClient:         rpcClient,
@@ -49,6 +90,25 @@ func NewBlockConsumer(rpcClient *rpcclient.RpcClient, streamChan chan *b.Block, 
 	}
 }
 
+// === METHOD ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: Medium
+//
+// Summary: Attempts to load block data from local file system before RPC fallback
+//
+// Preconditions:
+// - blockDir must be specified and point to valid directory
+// - File named "{slot}.json" should exist in blockDir
+// - File must contain valid JSON-encoded rpc.GetBlockResult
+//
+// Postconditions:
+// - Returns parsed GetBlockResult if file exists and is valid
+// - Returns error if blockDir empty, file not found, or decode fails
+// - Used as first attempt before RPC fallback
+//
+// State Changes:
+// - No state changes (read-only file operation)
+// === END ANALYSIS ===
 func (blockConsumer *BlockConsumer) tryGetBlockResultFromFile(slot uint64) (*rpc.GetBlockResult, error) {
 	if blockConsumer.blockDir == "" {
 		return nil, fmt.Errorf("no block directory specified")
@@ -73,6 +133,27 @@ func (blockConsumer *BlockConsumer) tryGetBlockResultFromFile(slot uint64) (*rpc
 	return out, nil
 }
 
+// === METHOD ANALYSIS ===
+// Complexity Score: 7
+// Risk Level: High
+// Status: Verified
+//
+// Summary: Fetches and parses block from file system or RPC with retry logic and error handling
+//
+// Preconditions:
+// - slot must be valid slot number
+// - RPC client must be connected if fallback needed
+// - Block must be available (not in future)
+//
+// Postconditions:
+// - Returns parsed Block object if successful
+// - Returns nil for skipped slots (no error)
+// - Panics on unrecoverable RPC errors
+// - Handles temporary unavailability with retry loop
+//
+// State Changes:
+// - No state changes (read-only operation with potential panic)
+// === END ANALYSIS ===
 func (blockConsumer *BlockConsumer) fetchAndParseBlock(slot uint64) *b.Block {
 	var blockResult *rpc.GetBlockResult
 	var err error
@@ -116,6 +197,28 @@ func (blockConsumer *BlockConsumer) fetchAndParseBlock(slot uint64) *b.Block {
 	return block
 }
 
+// === METHOD ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: Medium
+// Status: Verified
+//
+// Summary: Downloads initial batch of blocks concurrently using worker pool for performance
+//
+// Preconditions:
+// - numInitialSlots must be <= remaining slots to fetch
+// - Worker pool must be available
+// - streamChan must be ready to receive blocks
+//
+// Postconditions:
+// - Fetches numInitialSlots blocks concurrently with 10 worker threads
+// - Blocks sent to streamChan in sequential order
+// - currentSlot advanced by numInitialSlots
+// - Skipped slots filtered out before sending
+//
+// State Changes:
+// - Advances currentSlot by numInitialSlots
+// - Sends blocks to streamChan
+// === END ANALYSIS ===
 func (blockConsumer *BlockConsumer) DownloadInitialBlocks() {
 	blocks := make([]*b.Block, blockConsumer.numInitialSlots)
 	var wg sync.WaitGroup
@@ -146,6 +249,29 @@ func (blockConsumer *BlockConsumer) DownloadInitialBlocks() {
 	}
 }
 
+// === METHOD ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: Medium
+// Status: Verified
+//
+// Summary: Streams remaining blocks sequentially from current slot to end slot
+//
+// Preconditions:
+// - currentSlot should be set to next slot to fetch
+// - endSlot should be greater than currentSlot
+// - streamChan should be ready to receive blocks
+//
+// Postconditions:
+// - Fetches all remaining blocks from currentSlot to endSlot
+// - Blocks sent to streamChan as they are fetched
+// - Channel closed after all blocks processed
+// - Skipped slots filtered out before sending
+//
+// State Changes:
+// - Advances currentSlot to endSlot
+// - Sends blocks to streamChan
+// - Closes streamChan when complete
+// === END ANALYSIS ===
 func (blockConsumer *BlockConsumer) StartAsyncBlockStream() {
 	for ; blockConsumer.currentSlot < blockConsumer.endSlot; blockConsumer.currentSlot++ {
 		newBlock := blockConsumer.fetchAndParseBlock(blockConsumer.currentSlot)

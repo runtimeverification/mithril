@@ -11,6 +11,28 @@ import (
 
 var systemProgramAddr [32]byte
 
+// === METHOD ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: High
+//
+// Summary: Parallel batch account retrieval with bounded concurrency and context cancellation support
+//
+// Preconditions:
+// - db must be properly initialized AccountsDb
+// - slot must be valid blockchain slot number
+// - pks must contain valid public keys
+// - ctx should handle cancellation properly
+//
+// Postconditions:
+// - Returns accounts array matching input public keys order
+// - Creates default accounts for non-existent keys
+// - Cancellable via context for long-running operations
+// - Uses bounded semaphore to limit concurrent I/O
+//
+// State Changes:
+// - No direct database modifications (read-only)
+// - May cache accessed accounts depending on implementation
+// === END ANALYSIS ===
 func (db *AccountsDb) GetAccountsBatch(ctx context.Context, slot uint64, pks []solana.PublicKey) ([]*accounts.Account, error) {
 	n := len(pks)
 	if n == 0 {

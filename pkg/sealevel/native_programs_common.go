@@ -11,6 +11,23 @@ var IsPrecompile = errors.New("IsPrecompile")
 
 var invalidEnumValue = errors.New("invalid enum value")
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 5
+// Risk Level: High
+//
+// Summary: Resolves native program execution handler by program ID with comprehensive program support
+//
+// Preconditions:
+// - programId must be 32-byte program address
+//
+// Postconditions:
+// - Returns execution function, name string, and nil for supported programs
+// - Returns nil, "UNSUPPORTED", and error for unsupported programs
+// - Covers system, vote, compute budget, BPF loaders, and precompile programs
+//
+// State Changes:
+// - No state changes (read-only program resolution)
+// === END ANALYSIS ===
 func resolveNativeProgramById(programId [32]byte) (func(ctx *ExecutionCtx) error, string, error) {
 
 	switch programId {

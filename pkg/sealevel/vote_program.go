@@ -616,6 +616,28 @@ func (towerSyncSwitch *VoteInstrTowerSyncSwitch) UnmarshalWithDecoder(decoder *b
 	return nil
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 10
+// Risk Level: High
+//
+// Summary: Main vote program execution dispatcher handling all vote program instructions
+//
+// Preconditions:
+// - execCtx must contain valid execution context with instruction data
+// - Vote account must be properly initialized for most operations
+// - Required signers must be present for authorization
+//
+// Postconditions:
+// - Dispatches to appropriate vote instruction handler based on instruction type
+// - Handles initialization, voting, withdrawals, authorization, and commission updates
+// - Enforces consensus rules and validator participation tracking
+// - Critical for blockchain consensus mechanism and validator rewards
+// - Returns error if instruction execution fails or violates vote program rules
+//
+// State Changes:
+// - Modifies vote account state based on instruction type
+// - May update validator identity, commission, or vote history
+// === END ANALYSIS ===
 func VoteProgramExecute(execCtx *ExecutionCtx) error {
 	err := execCtx.ComputeMeter.Consume(cu.CUVoteProgramDefaultComputeUnits)
 	if err != nil {

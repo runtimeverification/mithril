@@ -47,6 +47,26 @@ var (
 	TxErrInvalidProgramForExecution        = errors.New("TxErrProgramAccountNotFound")
 )
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: High
+//
+// Summary: Loads and validates all accounts referenced by transaction instructions with rent and size limits
+//
+// Preconditions:
+// - slotCtx must be properly initialized with valid slot context
+// - acctMetasPerInstr must contain valid account metadata for each instruction
+// - Transaction must have valid account references and signatures
+// - loadedAcctBytesLimit must be reasonable to prevent DoS
+//
+// Postconditions:
+// - Returns TransactionAccounts with all loaded and validated accounts
+// - Returns error if account loading fails or limits exceeded
+// - Validates program account existence and executability
+//
+// State Changes:
+// - Reads account data from storage (no modifications)
+// === END ANALYSIS ===
 func loadAndValidateTxAccts(slotCtx *sealevel.SlotCtx, acctMetasPerInstr [][]sealevel.AccountMeta, tx *solana.Transaction, instrs []sealevel.Instruction, instrsAcct *accounts.Account, loadedAcctBytesLimit uint32) (*sealevel.TransactionAccounts, error) {
 	txAcctMetas, err := tx.AccountMetaList()
 	if err != nil {
@@ -162,6 +182,26 @@ func programIndices(tx *solana.Transaction, instrIdx int) []uint64 {
 	return []uint64{idx}
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 5
+// Risk Level: Medium
+//
+// Summary: Creates new execution context for transaction processing with compute limits and logging
+//
+// Preconditions:
+// - slotCtx must be properly initialized slot context
+// - transactionAccts must contain all loaded transaction accounts
+// - computeBudgetLimits must specify valid compute and memory limits
+// - log must be valid log recorder for execution tracing
+//
+// Postconditions:
+// - Returns fully initialized execution context for transaction processing
+// - Sets up compute meter, transaction context, and feature flags
+// - Enables isolated execution environment for transaction processing
+//
+// State Changes:
+// - Creates new transaction context and execution context instances
+// === END ANALYSIS ===
 func newExecCtx(slotCtx *sealevel.SlotCtx, transactionAccts *sealevel.TransactionAccounts, computeBudgetLimits *sealevel.ComputeBudgetLimits, log *sealevel.LogRecorder) *sealevel.ExecutionCtx {
 	txCtx := sealevel.NewTransactionCtx(*transactionAccts, 64, 64)
 	execCtx := &sealevel.ExecutionCtx{Log: log, TransactionContext: txCtx, ComputeMeter: cu.NewComputeMeter(uint64(computeBudgetLimits.ComputeUnitLimit)), PrevLamportsPerSignature: slotCtx.FeeRateGovernor.PrevLamportsPerSignature}
@@ -175,6 +215,26 @@ func newExecCtx(slotCtx *sealevel.SlotCtx, transactionAccts *sealevel.Transactio
 	return execCtx
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 7
+// Risk Level: Medium
+//
+// Summary: Converts transaction instructions to execution format with account metadata resolution
+//
+// Preconditions:
+// - tx must be valid resolved transaction with all account keys
+// - f must contain current feature set for instruction processing
+// - Transaction instructions must reference valid program IDs and accounts
+//
+// Postconditions:
+// - Returns array of sealevel instructions ready for execution
+// - Returns corresponding account metadata arrays for each instruction
+// - Resolves account indices to actual account metadata with permissions
+// - Critical for transaction execution preparation
+//
+// State Changes:
+// - No state changes (pure conversion function)
+// === END ANALYSIS ===
 func instrsAndAcctMetasFromTx(tx *solana.Transaction, f *features.Features) ([]sealevel.Instruction, [][]sealevel.AccountMeta, error) {
 	instrs := make([]sealevel.Instruction, 0, len(tx.Message.Instructions))
 	acctMetasPerInstr := make([][]sealevel.AccountMeta, 0, len(tx.Message.Instructions))
@@ -204,6 +264,25 @@ func instrsAndAcctMetasFromTx(tx *solana.Transaction, f *features.Features) ([]s
 	return instrs, acctMetasPerInstr, nil
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: Medium
+//
+// Summary: Updates instructions sysvar account with current instruction index for introspection
+//
+// Preconditions:
+// - execCtx must have valid transaction context
+// - instrIdx must be valid instruction index
+// - Instructions sysvar account must exist in transaction accounts
+//
+// Postconditions:
+// - Updates instructions sysvar with current instruction index
+// - Enables programs to introspect current instruction context
+// - Returns error if account operations fail
+//
+// State Changes:
+// - Modifies instructions sysvar account data
+// === END ANALYSIS ===
 func fixupInstructionsSysvarAcct(execCtx *sealevel.ExecutionCtx, instrIdx uint16) error {
 	instructionsSysvarIdx, err := execCtx.TransactionContext.IndexOfAccount(sealevel.SysvarInstructionsAddr)
 	if err == nil {
@@ -258,6 +337,26 @@ func isWritable(tx *solana.Transaction, am *solana.AccountMeta, f *features.Feat
 	return true
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 7
+// Risk Level: High
+//
+// Summary: Handles post-execution account modifications with state tracking and validation
+//
+// Preconditions:
+// - slotCtx must contain valid slot execution context
+// - execCtx must contain complete execution results and modified accounts
+//
+// Postconditions:
+// - Updates slot context with all modified account states
+// - Records stake delegations and vote account changes
+// - Critical for maintaining consistent blockchain state after transaction execution
+// - Ensures all account modifications are properly tracked
+//
+// State Changes:
+// - Modifies slotCtx with updated account states
+// - Updates stake and vote account registries
+// === END ANALYSIS ===
 func handleModifiedAccounts(slotCtx *sealevel.SlotCtx, execCtx *sealevel.ExecutionCtx) {
 	// update account states in slotCtx for all accounts 'touched' during the tx's execution
 	for idx, newAcctState := range execCtx.TransactionContext.Accounts.Accounts {
@@ -277,6 +376,24 @@ func handleModifiedAccounts(slotCtx *sealevel.SlotCtx, execCtx *sealevel.Executi
 	}
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 5
+// Risk Level: Medium
+//
+// Summary: Records stake account delegation information for consensus tracking
+//
+// Preconditions:
+// - slotCtx must provide valid slot execution context
+// - acct must be valid stake account with delegation data
+//
+// Postconditions:
+// - Updates slot context with stake delegation mapping
+// - Tracks validator stake for consensus weight calculations
+// - Critical for accurate validator selection and reward distribution
+//
+// State Changes:
+// - Modifies slotCtx.StakeAccts with delegation information
+// === END ANALYSIS ===
 func recordStakeDelegation(slotCtx *sealevel.SlotCtx, acct *accounts.Account) {
 	isEmpty := acct.Lamports == 0
 	isUninitialized := true
@@ -294,6 +411,24 @@ func recordStakeDelegation(slotCtx *sealevel.SlotCtx, acct *accounts.Account) {
 	}
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: High
+//
+// Summary: Records vote account timestamp and slot information for consensus tracking
+//
+// Preconditions:
+// - slotCtx must provide valid slot execution context
+// - acct must be valid vote account with proper vote state data
+//
+// Postconditions:
+// - Updates slot context with vote account timestamp and slot information
+// - Tracks vote history for consensus validation and fork choice
+// - Critical for accurate validator participation tracking
+//
+// State Changes:
+// - Modifies slotCtx.VoteAccts with vote timing information
+// === END ANALYSIS ===
 func recordVoteTimestampAndSlot(slotCtx *sealevel.SlotCtx, acct *accounts.Account) {
 	voteStateVersioned := new(sealevel.VoteStateVersions)
 	decoder := bin.NewBinDecoder(acct.Data)
@@ -321,6 +456,25 @@ func recordVoteTimestampAndSlot(slotCtx *sealevel.SlotCtx, acct *accounts.Accoun
 	slotCtx.VoteTimestamps[acct.Key] = timestamp
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: High
+//
+// Summary: Records stake and vote account modifications for validator consensus tracking
+//
+// Preconditions:
+// - slotCtx must provide valid slot execution context
+// - execCtx must contain execution results with modified accounts
+// - writablePubkeys must contain keys of accounts modified during transaction
+//
+// Postconditions:
+// - Updates stake and vote account registries in slot context
+// - Tracks validator participation for consensus and reward calculations
+// - Critical for maintaining accurate validator state across transactions
+//
+// State Changes:
+// - Modifies slotCtx.StakeAccts and VoteAccts registries
+// === END ANALYSIS ===
 func recordStakeAndVoteAccounts(slotCtx *sealevel.SlotCtx, execCtx *sealevel.ExecutionCtx, writablePubkeys []solana.PublicKey) {
 	modifiedVoteAccts := execCtx.TransactionContext.ModifiedVoteAccts
 	modifiedStakeAccts := execCtx.TransactionContext.ModifiedStakeAccts
@@ -340,6 +494,29 @@ func recordStakeAndVoteAccounts(slotCtx *sealevel.SlotCtx, execCtx *sealevel.Exe
 	}
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 9
+// Risk Level: High
+//
+// Summary: Handles failed transaction execution with fee payment and state cleanup
+//
+// Preconditions:
+// - slotCtx must provide valid slot execution context
+// - tx must be valid transaction with proper payer account
+// - txMeta must contain transaction metadata and fee information
+// - instrErr must contain the specific instruction execution error
+//
+// Postconditions:
+// - Deducts transaction fees from payer account even on failure
+// - Maintains economic security by ensuring fees are always collected
+// - Handles nonce advancement for failed transactions when appropriate
+// - Returns transaction fee information and any additional errors
+// - Critical for preventing fee evasion through intentional failures
+//
+// State Changes:
+// - Modifies payer account balance by deducting transaction fees
+// - May advance nonce account state if nonce instruction succeeded
+// === END ANALYSIS ===
 func handleFailedTx(slotCtx *sealevel.SlotCtx, tx *solana.Transaction, txMeta *rpc.TransactionMeta, instrs []sealevel.Instruction, computeBudgetLimits *sealevel.ComputeBudgetLimits, instrErr error, rentStateErr error, advanceNonceInstrSucceeded bool) (*fees.TxFeeInfo, error) {
 	txFeeInfo := fees.CalculateTxFees(tx, txMeta, instrs, computeBudgetLimits, slotCtx.Features)
 
@@ -378,6 +555,25 @@ func handleFailedTx(slotCtx *sealevel.SlotCtx, tx *solana.Transaction, txMeta *r
 	return txFeeInfo, relevantErr
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: High
+//
+// Summary: Verifies transaction signatures in parallel using cryptographic validation
+//
+// Preconditions:
+// - tx must contain valid transaction with signatures to verify
+// - sigverifyWg must be valid WaitGroup for parallel signature verification
+//
+// Postconditions:
+// - Validates all transaction signatures using Ed25519 cryptography
+// - Panics if any signature is invalid (security enforcement)
+// - Critical for preventing unauthorized transactions and maintaining security
+// - Contributes to parallel signature verification performance optimization
+//
+// State Changes:
+// - No state changes (pure cryptographic verification)
+// === END ANALYSIS ===
 func verifySignatures(tx *solana.Transaction, sigverifyWg *sync.WaitGroup) {
 	defer sigverifyWg.Done()
 	start := time.Now()
@@ -388,6 +584,31 @@ func verifySignatures(tx *solana.Transaction, sigverifyWg *sync.WaitGroup) {
 	metrics.GlobalBlockReplay.Sigverify.AddTimingSince(start)
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 10
+// Risk Level: High
+//
+// Summary: Main transaction processing engine handling complete execution pipeline
+//
+// Preconditions:
+// - slotCtx must provide valid slot execution environment
+// - tx must be valid transaction with proper signatures and accounts
+// - txMeta must contain complete transaction metadata and lookup table data
+// - arena should be properly initialized for account borrowing optimization
+//
+// Postconditions:
+// - Executes complete transaction including all instructions
+// - Handles signature verification, fee calculation, and account state updates
+// - Manages compute budget limits and resource consumption tracking
+// - Records all account modifications and validator state changes
+// - Returns transaction fee information and any execution errors
+// - Critical for maintaining blockchain state consistency and economic security
+//
+// State Changes:
+// - Modifies account states based on instruction execution
+// - Updates validator stake and vote registries
+// - Records all modified accounts in slot context
+// === END ANALYSIS ===
 func ProcessTransaction(slotCtx *sealevel.SlotCtx, sigverifyWg *sync.WaitGroup, tx *solana.Transaction, txMeta *rpc.TransactionMeta, dbgOpts *DebugOptions, arena *arena.Arena[sealevel.BorrowedAccount]) (*fees.TxFeeInfo, error) {
 	if arena != nil {
 		arena.Reset()

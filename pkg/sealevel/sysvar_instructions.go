@@ -93,6 +93,23 @@ func marshalInstructions(instructions []Instruction) []byte {
 	return data
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: Low
+//
+// Summary: Creates a sysvar account for storing instructions data
+//
+// Preconditions:
+// - Valid slice of Instructions
+//
+// Postconditions:
+// - Returns properly configured Account for instructions sysvar
+// - Account contains marshaled instructions data
+//
+// State Changes:
+// - Creates new Account object
+// - No persistent state changes
+// === END ANALYSIS ===
 func MakeInstructionsSysvarAccount(instructions []Instruction) *accounts.Account {
 	serializedData := marshalInstructions(instructions)
 

@@ -33,6 +33,21 @@ func SetEpoch(epoch uint64) {
 	instance.SetEpoch(epoch)
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 1
+// Risk Level: Low
+//
+// Summary: Global wrapper to increment transaction count via singleton
+//
+// Preconditions:
+// - Valid transaction count increment
+//
+// Postconditions:
+// - Increases global transaction counter
+//
+// State Changes:
+// - Modifies singleton instance transaction count
+// === END ANALYSIS ===
 func IncrTransactionCount(num uint64) {
 	instance.IncrTransactionCount(num)
 }

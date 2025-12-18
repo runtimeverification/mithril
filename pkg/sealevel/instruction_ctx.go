@@ -76,6 +76,25 @@ func (instrCtx *InstructionCtx) Configure(programAccts []uint64, instrAccts []In
 	instrCtx.Data = instrData
 }
 
+// === METHOD ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: High
+//
+// Summary: Creates borrowed account reference with arena allocation support
+//
+// Preconditions:
+// - txCtx must contain valid account at idxInTx
+// - idxInTx and idxInInstr must be valid indexes
+//
+// Postconditions:
+// - Returns BorrowedAccount with proper context linkage
+// - Uses arena allocation if available for performance
+// - Falls back to heap allocation if no arena
+//
+// State Changes:
+// - May allocate from arena if available
+// - Links account to instruction context
+// === END ANALYSIS ===
 func (instrCtx *InstructionCtx) BorrowAccount(txCtx *TransactionCtx, idxInTx uint64, idxInInstr uint64) (*BorrowedAccount, error) {
 	account, err := txCtx.Accounts.GetAccount(idxInTx)
 	if err != nil {
@@ -101,6 +120,23 @@ func (instrCtx *InstructionCtx) BorrowInstructionAccount(txCtx *TransactionCtx, 
 	return instrCtx.BorrowAccount(txCtx, idxInTx, idxInInstr)
 }
 
+// === METHOD ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: High
+//
+// Summary: Borrows program account by resolving program account index to transaction account
+//
+// Preconditions:
+// - programAcctIdx must be valid program account index
+// - Corresponding transaction account must exist
+//
+// Postconditions:
+// - Returns BorrowedAccount for the specified program account
+// - Account accessible for program execution context
+//
+// State Changes:
+// - Calls BorrowAccount which may allocate and link account
+// === END ANALYSIS ===
 func (instrCtx *InstructionCtx) BorrowProgramAccount(txCtx *TransactionCtx, programAcctIdx uint64) (*BorrowedAccount, error) {
 	indexInTx, err := instrCtx.IndexOfProgramAccountInTransaction(programAcctIdx)
 	if err != nil {

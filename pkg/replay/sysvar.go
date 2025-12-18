@@ -19,6 +19,27 @@ type lastTimestampData struct {
 	Stake     uint64
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: High
+//
+// Summary: Updates clock sysvar with current block timing and epoch information
+//
+// Preconditions:
+// - clock must be valid SysvarClock pointer
+// - block must contain valid timing and epoch data
+// - SysvarCache.EpochSchedule must be properly initialized
+//
+// Postconditions:
+// - Updates clock with block's unix timestamp and slot number
+// - Updates epoch information and handles epoch transitions
+// - Sets epoch start timestamp and leader schedule epoch on epoch change
+// - Critical for blockchain timing consistency and epoch management
+//
+// State Changes:
+// - Modifies clock UnixTimestamp, Slot, and Epoch fields
+// - Updates EpochStartTimestamp and LeaderScheduleEpoch on epoch boundaries
+// === END ANALYSIS ===
 func updateClockSysvar(clock *sealevel.SysvarClock, block *block.Block) error {
 	epochSchedule := sealevel.SysvarCache.EpochSchedule.Sysvar
 
@@ -37,6 +58,24 @@ func updateClockSysvar(clock *sealevel.SysvarClock, block *block.Block) error {
 	return nil
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 5
+// Risk Level: Medium
+//
+// Summary: Collects and updates system variable accounts for account data hashing (ADH)
+//
+// Preconditions:
+// - slotCtx must provide valid access to sysvar accounts
+// - All required sysvar accounts must exist (clock, recent block hashes, slot hashes, slot history)
+//
+// Postconditions:
+// - Returns array of updated sysvar accounts for hashing
+// - Updates slot history sysvar with current slot information
+// - Critical for account data hash computation in consensus validation
+//
+// State Changes:
+// - May modify slot history sysvar account data
+// === END ANALYSIS ===
 func collectAndUpdateSysvarAcctsForAdh(slotCtx *sealevel.SlotCtx) []*accounts.Account {
 	sysvarPubkeys := []solana.PublicKey{sealevel.SysvarClockAddr, sealevel.SysvarRecentBlockHashesAddr, sealevel.SysvarSlotHashesAddr, sealevel.SysvarSlotHistoryAddr}
 	var sysvarAccts []*accounts.Account

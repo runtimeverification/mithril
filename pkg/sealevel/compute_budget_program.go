@@ -155,6 +155,25 @@ func isBuiltin(instr Instruction) bool {
 	return false
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 9
+// Risk Level: High
+//
+// Summary: Processes compute budget instructions to determine transaction limits
+//
+// Preconditions:
+// - instructions must be valid instruction array
+// - f may be nil or valid features
+// - Instructions must not contain duplicates of same type
+//
+// Postconditions:
+// - Returns ComputeBudgetLimits with validated limits
+// - Returns error for invalid instructions or duplicates
+// - Applies proper bounds checking and feature-based calculations
+//
+// State Changes:
+// - No state changes (pure function processing)
+// === END ANALYSIS ===
 func ComputeBudgetExecuteInstructions(instructions []Instruction, f *features.Features) (*ComputeBudgetLimits, error) {
 	var hasRequestedHeapSize bool
 	var hasComputeUnitLimit bool

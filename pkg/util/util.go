@@ -51,6 +51,23 @@ func PubkeyCmpByteSlice(a []byte, b []byte) bool {
 	return false
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 5
+// Risk Level: Medium
+//
+// Summary: Removes duplicate public keys from slice using stable sort and compaction
+//
+// Preconditions:
+// - pubkeys slice can contain duplicates
+// - All entries should be valid public keys
+//
+// Postconditions:
+// - Returns slice with unique public keys in sorted order
+// - Maintains stable sort order for equal elements
+//
+// State Changes:
+// - Modifies input slice order (sorts in-place)
+// === END ANALYSIS ===
 func DedupePubkeys(pubkeys []solana.PublicKey) []solana.PublicKey {
 	sort.SliceStable(pubkeys, func(i, j int) bool {
 		return PubkeyCmp(pubkeys[i], pubkeys[j])

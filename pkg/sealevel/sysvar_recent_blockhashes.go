@@ -112,6 +112,26 @@ func (recentBlockhashes *SysvarRecentBlockhashes) GetLatest() RecentBlockHashesE
 	return rbh[0]
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: High
+//
+// Summary: Adds new blockhash to recent blockhashes list, maintaining fixed size
+//
+// Preconditions:
+// - latest should be valid 32-byte blockhash
+// - lamportsPerSignature should be valid fee rate
+// - List should be properly initialized
+//
+// Postconditions:
+// - Adds new entry to front of list
+// - Removes oldest entry if list exceeds maximum size
+// - Returns evicted blockhash if any
+//
+// State Changes:
+// - Modifies recent blockhashes list structure
+// - May evict oldest entry
+// === END ANALYSIS ===
 func (recentBlockhashes *SysvarRecentBlockhashes) PushLatest(latest [32]byte, lamportsPerSignature uint64) [32]byte {
 	rbh := *recentBlockhashes
 

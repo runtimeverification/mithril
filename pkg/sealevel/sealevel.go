@@ -98,6 +98,26 @@ func IsNativeProgram(pubkey solana.PublicKey) bool {
 	}
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: Medium
+//
+// Summary: Converts account metadata to instruction accounts with proper indexing for VM execution
+//
+// Preconditions:
+// - instrAcctMetas must contain valid account metadata
+// - txAccounts must contain all referenced accounts
+// - Account keys must be properly validated
+//
+// Postconditions:
+// - Returns instruction accounts with correct transaction and callee indices
+// - Preserves signer and writability properties
+// - Handles account deduplication within instruction context
+//
+// State Changes:
+// - Allocates memory for instruction account structures
+// - No modifications to input data
+// === END ANALYSIS ===
 func InstructionAcctsFromAccountMetas(instrAcctMetas []AccountMeta, txAccounts TransactionAccounts) []InstructionAccount {
 	var instrAccts []InstructionAccount
 

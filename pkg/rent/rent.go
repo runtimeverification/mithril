@@ -32,6 +32,23 @@ type RentStateInfo struct {
 	RentPayingInfo RentPayingInfo
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: Medium
+//
+// Summary: Determines rent state of account based on balance and rent sysvar
+//
+// Preconditions:
+// - acct must be valid account with current state
+// - rent must be current sysvar rent parameters
+//
+// Postconditions:
+// - Returns appropriate rent state (Uninitialized, RentPaying, or RentExempt)
+// - Includes rent paying info for validation
+//
+// State Changes:
+// - No state changes (pure classification function)
+// === END ANALYSIS ===
 func rentStateFromAcct(acct *accounts.Account, rent *sealevel.SysvarRent) *RentStateInfo {
 	if acct.Lamports == 0 {
 		return &RentStateInfo{RentState: RentStateUninitialized, RentPayingInfo: RentPayingInfo{Lamports: acct.Lamports, DataSize: uint64(len(acct.Data)), Pk: acct.Key}}
@@ -58,6 +75,25 @@ func NewRentStateInfo(rent *sealevel.SysvarRent, txCtx *sealevel.TransactionCtx,
 	return rentStateInfos
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 7
+// Risk Level: High
+//
+// Summary: Validates rent state transitions are allowed between pre and post transaction states
+//
+// Preconditions:
+// - preRentState and postRentState should be consistent with transaction context
+// - Account at idx must exist in transaction accounts
+// - Rent state transitions must follow Solana protocol rules
+//
+// Postconditions:
+// - Returns nil if transition is valid
+// - Returns error for invalid transitions
+// - Special handling for incinerator address
+//
+// State Changes:
+// - No state changes (validation only)
+// === END ANALYSIS ===
 func checkRentStateTransitionAllowed(preRentState *RentStateInfo, postRentState *RentStateInfo, txCtx *sealevel.TransactionCtx, idx uint64) error {
 	if preRentState == nil && postRentState == nil {
 		return nil
@@ -231,6 +267,27 @@ func collectRent(slotCtx *sealevel.SlotCtx, rent *sealevel.SysvarRent, pubkey so
 	return collectRentFromAcct(slotCtx, rent, acct)
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: High
+//
+// Summary: Eagerly collects rent from all accounts in slot based on rent collection schedule
+//
+// Preconditions:
+// - slotCtx must provide access to all accounts requiring rent collection
+// - rent must contain valid rent rates and exemption parameters
+// - epochSchedule must provide epoch boundary and slot information
+//
+// Postconditions:
+// - Collects rent from all eligible accounts in current slot partition
+// - Returns array of accounts that were destroyed due to insufficient rent
+// - Uses deterministic selection based on slot and account address
+// - Critical for network-wide rent collection and economic security
+//
+// State Changes:
+// - Modifies account states across the entire slot partition
+// - Updates slot context with all rent collection results
+// === END ANALYSIS ===
 func CollectRentEagerly(slotCtx *sealevel.SlotCtx, rent *sealevel.SysvarRent, epochSchedule *sealevel.SysvarEpochSchedule) []*accounts.Account {
 	//mlog.Log.Debugf("CollectRentEagerly ParentSlot = %d\n", slotCtx.ParentSlot)
 

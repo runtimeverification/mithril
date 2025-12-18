@@ -16,6 +16,25 @@ type Accounts interface {
 	GetAccountWithoutLock(pubkey solana.PublicKey) (*Account, error)
 }
 
+// === STRUCT ANALYSIS ===
+// Complexity Score: 5
+// Risk Level: Medium
+//
+// Summary: Core account structure representing Solana account state with metadata
+//
+// Preconditions:
+// - Key must be valid 32-byte Solana public key
+// - Data can be arbitrary length but impacts storage costs
+// - Owner must be valid program public key
+//
+// Postconditions:
+// - Provides complete account state representation
+// - Supports serialization and deserialization
+// - Enables account permissions and rent calculations
+//
+// State Changes:
+// - No direct state changes (data structure)
+// === END ANALYSIS ===
 type Account struct {
 	Slot       uint64
 	Key        solana.PublicKey

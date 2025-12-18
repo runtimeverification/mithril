@@ -10,6 +10,25 @@ import (
 	"github.com/Overclock-Validator/mithril/pkg/mlog"
 )
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 7
+// Risk Level: Medium
+//
+// Summary: Starts HTTP server for runtime profiling with custom handlers for block and CPU profiling
+//
+// Preconditions:
+// - pprofPort must be available and bindable
+// - HTTP server framework must be functional
+//
+// Postconditions:
+// - HTTP server running on specified port with profiling endpoints
+// - Custom handlers registered for profile rate control
+// - Goroutine launched for non-blocking server operation
+//
+// State Changes:
+// - Starts HTTP server in background goroutine
+// - Registers HTTP handlers for profiling control
+// === END ANALYSIS ===
 func startPprofHandlers(pprofPort int) {
 	pprofAddr := fmt.Sprintf("localhost:%d", pprofPort)
 	mlog.Log.Infof("Starting HTTP server for pprof on %s", pprofAddr)

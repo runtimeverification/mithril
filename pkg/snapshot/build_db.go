@@ -32,6 +32,32 @@ var (
 	appendVecCopyingInProgress    = &atomic.Int64{}
 )
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 10
+// Risk Level: High
+//
+// Summary: Builds complete AccountsDB from Solana snapshot files, handling both full and incremental snapshots with parallel processing
+//
+// Preconditions:
+// - snapshotFile must be valid Solana snapshot archive
+// - accountsDbDir must be writable directory path
+// - Sufficient disk space for AccountsDB creation
+// - Memory available for large cache allocation (256GB)
+//
+// Postconditions:
+// - Complete AccountsDB created in specified directory
+// - Snapshot manifest parsed and returned
+// - All account data extracted and indexed
+// - Append vector files created with proper structure
+// - Index database populated with account locations
+//
+// State Changes:
+// - Creates new directory structure for AccountsDB
+// - Extracts and writes account data to append vector files
+// - Builds memory-mapped index for fast account lookups
+// - Processes incremental snapshot if provided
+// - Uses parallel goroutines for performance optimization
+// === END ANALYSIS ===
 func BuildAccountsDb(
 	snapshotFile string,
 	incrementalSnapshotFile string,

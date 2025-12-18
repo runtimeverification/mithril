@@ -20,6 +20,24 @@ import (
 	"github.com/gagliardetto/solana-go"
 )
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 4
+// Risk Level: Medium
+//
+// Summary: Determines epoch when stake warmup/cooldown rate reduction feature becomes active
+//
+// Preconditions:
+// - epochSchedule must contain valid epoch scheduling parameters
+// - f must be initialized Features instance
+//
+// Postconditions:
+// - Returns pointer to epoch number when feature activates
+// - Currently hardcoded to return epoch 565
+// - Used for stake delegation timing calculations
+//
+// State Changes:
+// - No state changes (calculation only)
+// === END ANALYSIS ===
 func newWarmupCooldownRateEpoch(epochSchedule *sealevel.SysvarEpochSchedule, f *features.Features) *uint64 {
 	/*slot, existed := f.ActivationSlot(features.ReduceStakeWarmupCooldown)
 	if !existed {
@@ -31,6 +49,30 @@ func newWarmupCooldownRateEpoch(epochSchedule *sealevel.SysvarEpochSchedule, f *
 	return &epoch
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 9
+// Risk Level: High
+//
+// Summary: Calculates and applies partitioned epoch rewards during the rewards distribution window
+//
+// Preconditions:
+// - partitionedRewardsInfo must be initialized reward distribution structure
+// - acctsDb must provide valid account database access
+// - block must contain current block information
+// - epochSchedule must contain valid epoch parameters
+// - slot, epoch must be valid blockchain coordinates
+// - f must be initialized features instance
+//
+// Postconditions:
+// - Processes stake and vote account rewards for the epoch
+// - Updates partitioned reward distribution state
+// - Applies rewards calculations based on stake history
+// - Critical for validator and delegator reward distribution
+//
+// State Changes:
+// - Modifies partitionedRewardsInfo state
+// - Updates account balances through reward application
+// === END ANALYSIS ===
 func calculatePartitionedEpochRewardsDuringRewardsWindow(partitionedRewardsInfo *rewards.PartitionedRewardDistributionInfo, acctsDb *accountsdb.AccountsDb, block *block.Block, epochSchedule *sealevel.SysvarEpochSchedule, slot uint64, epoch uint64, f *features.Features) {
 	stakeHistoryAcct, err := acctsDb.GetAccount(slot, sealevel.SysvarStakeHistoryAddr)
 	if err != nil {
@@ -59,6 +101,34 @@ func calculatePartitionedEpochRewardsDuringRewardsWindow(partitionedRewardsInfo 
 	partitionedRewardsInfo.StakingRewards = rewards.CalculateStakeRewardsDuringRewardsWindow(acctsDb, block.StakeAccts, &stakeHistory, slot, epoch-1, pointValue, newWarmupCooldownRateEpoch, f)
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: High
+//
+// Summary: Initiates partitioned epoch rewards distribution by calculating rewards and setting up distribution state
+//
+// Preconditions:
+// - acctsDb must have all stake and vote accounts loaded for reward calculations
+// - slotCtx must contain valid end-of-epoch state
+// - stakeHistory must have accurate historical stake data
+// - epochCtx must contain inflation parameters and capitalization data
+// - epochSchedule must have valid epoch timing data
+// - rpcc must be connected for reward calculations
+// - block must contain valid reward partitions and block height
+// - f must have current feature activation state
+//
+// Postconditions:
+// - Distributes voting rewards immediately to vote accounts
+// - Calculates and partitions staking rewards for gradual distribution
+// - Initializes epoch rewards sysvar with distribution parameters
+// - Returns partitioned rewards info and updated account public keys
+//
+// State Changes:
+// - Updates vote accounts with immediate voting rewards
+// - Creates/updates epoch rewards sysvar in AccountsDB
+// - Modifies epoch context capitalization
+// - Sets up partitioned reward distribution state
+// === END ANALYSIS ===
 func beginPartitionedEpochRewardsDistribution(acctsDb *accountsdb.AccountsDb, slotCtx *sealevel.SlotCtx, stakeHistory *sealevel.SysvarStakeHistory, epochCtx *ReplayCtx, epochSchedule *sealevel.SysvarEpochSchedule, rpcc *rpcclient.RpcClient, block *block.Block, f *features.Features, epoch uint64, slot uint64) (*rewards.PartitionedRewardDistributionInfo, []solana.PublicKey) {
 	rewardPks, voteRewardsDistributed := rewards.DistributeVotingRewards(acctsDb, block.Rewards, slot)
 	partitionedRewardsInfo := rewards.DeterminePartitionedStakingRewardsInfo(rpcc, epochSchedule, &epochCtx.Inflation, epochCtx.Capitalization, epoch, epoch-1, slot, epochCtx.SlotsPerYear, f)
@@ -108,6 +178,31 @@ func beginPartitionedEpochRewardsDistribution(acctsDb *accountsdb.AccountsDb, sl
 	return partitionedRewardsInfo, rewardPks
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 7
+// Risk Level: Medium
+//
+// Summary: Distributes a partition of staking rewards during the reward distribution window
+//
+// Preconditions:
+// - acctsDb must have epoch rewards sysvar and target stake accounts loaded
+// - epochCtx must contain valid reward calculation context
+// - partitionedEpochRewardsInfo must contain valid reward partitions and staking rewards
+// - currentSlot must be within the rewards distribution window
+// - currentBlockHeight must align with reward distribution schedule
+// - lastRewardsDistributionSlot must be accurate for window completion detection
+//
+// Postconditions:
+// - Distributes rewards to stake accounts in current partition
+// - Updates epoch rewards sysvar with distributed amount
+// - Marks rewards as inactive if distribution window complete
+// - Returns list of accounts that received rewards
+//
+// State Changes:
+// - Updates stake accounts with distributed rewards
+// - Modifies epoch rewards sysvar distributed amount and active status
+// - Updates epoch context capitalization with distributed rewards
+// === END ANALYSIS ===
 func distributePartitionedEpochRewardsForSlot(acctsDb *accountsdb.AccountsDb, epochCtx *ReplayCtx, partitionedEpochRewardsInfo *rewards.PartitionedRewardDistributionInfo, currentSlot uint64, currentBlockHeight uint64, lastRewardsDistributionSlot uint64) []solana.PublicKey {
 	epochRewardsAcct, err := acctsDb.GetAccount(currentSlot, sealevel.SysvarEpochRewardsAddr)
 	if err != nil {

@@ -18,6 +18,26 @@ import (
 	"github.com/panjf2000/ants/v2"
 )
 
+// === STRUCT ANALYSIS ===
+// Complexity Score: 6
+// Risk Level: High
+//
+// Summary: Replay execution context containing epoch-level state for blockchain replay operations
+//
+// Preconditions:
+// - CurrentFeatures must contain active feature flags for the epoch
+// - Capitalization must reflect total network stake value
+// - Inflation parameters must be valid economic settings
+// - EpochAcctsHash should be present for recent epochs
+//
+// Postconditions:
+// - Provides complete economic and feature context for epoch processing
+// - Enables accurate historical replay with proper inflation calculations
+// - Critical for validator rewards and stake account processing
+//
+// State Changes:
+// - Modified during epoch transitions and feature activation
+// === END ANALYSIS ===
 type ReplayCtx struct {
 	CurrentFeatures   *features.Features
 	Capitalization    uint64
@@ -27,6 +47,25 @@ type ReplayCtx struct {
 	HasEpochAcctsHash bool
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 5
+// Risk Level: Medium
+// Status: Reviewed
+//
+// Summary: Creates ReplayCtx from snapshot manifest with economic parameters initialization
+//
+// Preconditions:
+// - snapshotManifest must contain valid bank state and economic parameters
+// - Inflation and capitalization values must be properly set
+//
+// Postconditions:
+// - Returns initialized ReplayCtx with economic state from snapshot
+// - Sets epoch account hash if available in manifest
+// - Provides foundation for accurate historical replay
+//
+// State Changes:
+// - Allocates and initializes new ReplayCtx structure
+// === END ANALYSIS ===
 func newReplayCtx(snapshotManifest *snapshot.SnapshotManifest) *ReplayCtx {
 	epochCtx := new(ReplayCtx)
 	epochCtx.Capitalization = snapshotManifest.Bank.Capitalization
@@ -41,6 +80,27 @@ func newReplayCtx(snapshotManifest *snapshot.SnapshotManifest) *ReplayCtx {
 	return epochCtx
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 8
+// Risk Level: High
+//
+// Summary: Updates stake history sysvar for epoch transition with complete historical stake tracking
+//
+// Preconditions:
+// - acctsDb must provide valid account database access
+// - prevSlotCtx must contain previous slot execution context
+// - targetEpoch must be valid epoch number for transition
+//
+// Postconditions:
+// - Updates stake history sysvar with current epoch stake information
+// - Returns updated SysvarStakeHistory for use in reward calculations
+// - Critical for accurate stake delegation and reward distribution
+// - Maintains historical stake data for warming/cooling calculations
+//
+// State Changes:
+// - Modifies stake history sysvar account data
+// - Updates persistent stake history state
+// === END ANALYSIS ===
 func updateStakeHistorySysvar(acctsDb *accountsdb.AccountsDb, prevSlotCtx *sealevel.SlotCtx, targetEpoch uint64) *sealevel.SysvarStakeHistory {
 	stakeHistoryAcct, err := prevSlotCtx.GetAccount(sealevel.SysvarStakeHistoryAddr)
 	if err != nil {
@@ -104,6 +164,27 @@ func updateStakeHistorySysvar(acctsDb *accountsdb.AccountsDb, prevSlotCtx *seale
 	return &stakeHistory
 }
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 9
+// Risk Level: High
+//
+// Summary: Refreshes vote account cache with parallel stake account processing for new epoch
+//
+// Preconditions:
+// - prevSlotCtx must contain valid stake account mappings
+// - acctsDb must provide access to all stake accounts
+// - stakeHistory must contain historical stake information
+// - newEpoch and newRateActivationEpoch must be valid epoch numbers
+//
+// Postconditions:
+// - Returns mapping of vote accounts to their total delegated stake
+// - Processes all active stake accounts in parallel using worker pool
+// - Calculates effective stake for each validator in new epoch
+// - Critical for validator rewards calculation and consensus participation
+//
+// State Changes:
+// - No persistent state changes (computes cache mapping only)
+// === END ANALYSIS ===
 func refreshVoteAcctsCache(prevSlotCtx *sealevel.SlotCtx, acctsDb *accountsdb.AccountsDb, stakeHistory *sealevel.SysvarStakeHistory, newEpoch uint64, newRateActivationEpoch *uint64) map[solana.PublicKey]uint64 {
 	voteAcctStakes := make(map[solana.PublicKey]uint64)
 
@@ -154,6 +235,33 @@ func refreshVoteAcctsCache(prevSlotCtx *sealevel.SlotCtx, acctsDb *accountsdb.Ac
 
 const numSlotsPerEpoch = 432000
 
+// === FUNCTION ANALYSIS ===
+// Complexity Score: 9
+// Risk Level: High
+//
+// Summary: Orchestrates epoch transition including stake history update, vote cache refresh, and reward distribution
+//
+// Preconditions:
+// - acctsDb must have all necessary stake and vote accounts loaded
+// - rpcc must be connected for partitioned rewards calculations
+// - prevSlotCtx must contain valid end-of-epoch state
+// - replayCtx must have epoch context data for rewards calculation
+// - epochSchedule must contain valid epoch timing parameters
+// - f must have current feature activation state
+// - block must be the last block of current epoch
+//
+// Postconditions:
+// - Updates stake history sysvar for new epoch
+// - Refreshes vote accounts cache with new epoch stakes
+// - Distributes epoch rewards (partitioned or legacy mode)
+// - Returns reward distribution info and updated account lists
+//
+// State Changes:
+// - Modifies stake history sysvar in AccountsDB
+// - Updates vote accounts cache with new epoch stakes
+// - Creates/updates reward accounts for partitioned rewards
+// - Modifies account states through reward distribution
+// === END ANALYSIS ===
 func handleEpochTransition(acctsDb *accountsdb.AccountsDb, rpcc *rpcclient.RpcClient, partitionedEpochRewards bool, prevSlotCtx *sealevel.SlotCtx, replayCtx *ReplayCtx, epochSchedule *sealevel.SysvarEpochSchedule, f *features.Features, block *block.Block, epoch uint64) (*rewards.PartitionedRewardDistributionInfo, []solana.PublicKey, map[solana.PublicKey]uint64) {
 	stakeHistory := updateStakeHistorySysvar(acctsDb, prevSlotCtx, epoch)
 
